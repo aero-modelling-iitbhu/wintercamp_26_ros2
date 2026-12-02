@@ -1,0 +1,9 @@
+[project]
+name = "rescue_core"
+version = "0.1.0"
+description = "Aeromodelling Club IIT BHU drone rescue camp - core library"
+requires-python = ">=3.10"
+dependencies = ["numpy<2", "mujoco==3.9.0", "pillow", "matplotlib"]
+
+[tool.setuptools]
+packages = ["rescue_core"]

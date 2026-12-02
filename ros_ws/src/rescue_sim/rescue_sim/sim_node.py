@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""sim_node - runs the MuJoCo drone scenario in real time and publishes its state.
+
+Topics:  publishes  /drone/state (rescue_msgs/DroneState)   50 Hz
+         subscribes /drone/rc_command (rescue_msgs/RCCommand)  <- the student controller
+                    /sim/event (std_msgs/String): "reset" | "payload"
+                    /sim/event (std_msgs/String): "start" | "reset" | "payload"
+Parameters: task  ("2a" | "2b1" | "2b2" | "2b3"),  viewer (bool),  results_dir (str),
+            autostart (bool, default false: the run waits for the tuner's Start button)
+"""
+import json
+import os
+import time
+
+import rclpy
+from rclpy.node import Node
+from std_msgs.msg import String
+
+from rescue_msgs.msg import DroneState, RCCommand
+from rescue_core.feedback import feedback_2a, feedback_2b
+from rescue_core.runner import DT, Session
+from rescue_core.scenarios import Task2aAltitude, Task2bFull
+from rescue_core.results import write_result
+from rescue_core.scoring import metrics_task2a, metrics_task2b
+
+
+def make_scenario(task):
+    if task == "2a":
+        return Task2aAltitude()
+    if task in ("2b1", "2b2", "2b3"):
+        return Task2bFull(stage=int(task[-1]))
+    raise ValueError(f"unknown task {task!r}")
+
+
+class SimNode(Node):
+    def __init__(self):
+        super().__init__("sim_node")
+        self.declare_parameter("task", "2a")
+        self.declare_parameter("viewer", False)
+        self.declare_parameter("results_dir", os.getcwd())
+        self.declare_parameter("autostart", False)
+        self.declare_parameter("student_name", "")
+        self.declare_parameter("controller_file", "")
+        self.task = self.get_parameter("task").value
+        self.results_dir = self.get_parameter("results_dir").value
+        self.pub = self.create_publisher(DroneState, "/drone/state", 10)
+        self.create_subscription(RCCommand, "/drone/rc_command", self.on_cmd, 10)
+        self.create_subscription(String, "/sim/event", self.on_event, 10)
+        self.latest = {"x": 0.0, "y": 0.0, "z": 0.0}
+        self.viewer = None
+        self.started = bool(self.get_parameter("autostart").value)
+        self._new_session()
+        if self.get_parameter("viewer").value:
+            self._open_viewer()
+        self.timer = self.create_timer(DT, self.tick)
+        self.get_logger().info(f"sim_node ready: task {self.task}, run lasts {self.ses.scenario.duration:.0f} s")
+
+    # ------------------------------------------------------------------ setup
+    def _new_session(self):
+        self.ses = Session(make_scenario(self.task))
+        self.done = False
+        self.latest = {"x": 0.0, "y": 0.0, "z": 0.0}
+        self.get_logger().info("run started" if self.started else "waiting for 'start' (press Start in the tuner)")
+
+    def _open_viewer(self):
+        try:
+            import mujoco.viewer
+            self.viewer = mujoco.viewer.launch_passive(self.ses.sim.model, self.ses.sim.data)
+            self.viewer.cam.azimuth, self.viewer.cam.elevation, self.viewer.cam.distance = 60, -28, 9.0
+            self.viewer.cam.lookat[:] = (0, 0, 1.0)
+        except Exception as e:                                   # no display / no GL
+            self.get_logger().warn(f"could not open the 3-D viewer ({e}); running without it")
+            self.viewer = None
+
+    # --------------------------------------------------------------- callbacks
+    def on_cmd(self, msg):
+        self.latest = {"x": msg.pitch - 1500.0, "y": msg.roll - 1500.0, "z": msg.throttle - 1500.0}
+
+    def on_event(self, msg):
+        if msg.data == "start":
+            if not self.started:
+                self.started = True
+                self.get_logger().info("run started")
+        elif msg.data == "reset":
+            if self.viewer is not None:
+                self.viewer.close()
+            self.started = True
+            self._new_session()
+            if self.get_parameter("viewer").value:
+                self._open_viewer()
+        elif msg.data == "payload":
+            self.ses.sim.drop_payload(0.10)
+            self.get_logger().info("package dropped on the drone (+0.10 kg)")
+
+    # ------------------------------------------------------------------- tick
+    def tick(self):
+        ses = self.ses
+        if ses.finished:
+            if not self.done:
+                self._finish()
+            return
+        m, tgt, active = ses.observe()
+        if not self.started:
+            w = DroneState()
+            w.status, w.x, w.y, w.z = "waiting", float(m.x), float(m.y), float(m.z)
+            self.pub.publish(w)
+            if self.viewer is not None and self.viewer.is_running():
+                self.viewer.sync()
+            return
+        s = DroneState()
+        s.time = float(ses.t)
+        s.x, s.y, s.z = float(m.x), float(m.y), float(m.z)
+        s.target_x, s.target_y, s.target_z = (float(v) for v in tgt)
+        s.battery, s.armed, s.crashed = float(m.battery), bool(m.armed), bool(m.crashed)
+        s.active_x, s.active_y, s.active_z = "x" in active, "y" in active, "z" in active
+        s.status = "flying"
+        self.pub.publish(s)
+        ses.step(self.latest)
+        if self.viewer is not None:
+            if self.viewer.is_running():
+                self.viewer.sync()
+            else:
+                self.viewer = None
+
+    def _finish(self):
+        self.done = True
+        ses = self.ses
+        sc = ses.scenario
+        if self.task == "2a":
+            m = metrics_task2a(ses.log, sc)
+            res = {"metrics": m}
+            msgs = feedback_2a(m, 3)
+            name_task = "2a"
+        else:
+            m = metrics_task2b(ses.log, sc)
+            res = {"metrics": m}
+            msgs = feedback_2b(m)
+            name_task = "2b"
+        for line in msgs:
+            self.get_logger().info("-> " + line)
+        graded = self.task in ("2a", "2b3")                   # live practice stages don't write a result file
+        if graded:
+            files = {}
+            cf = self.get_parameter("controller_file").value
+            if cf:
+                files["pid_controller.py"] = cf
+            res["live_run"] = True                            # gains came from the live tuner; verify with the video
+            res["live_gains_note"] = "live tuner run: gains are not recorded here - send the video"
+            path = write_result(name_task, res, name=self.get_parameter("student_name").value or None,
+                                files=files, out_dir=self.results_dir or None)
+            self.get_logger().info(f"RESULT FILE written: {path}  (send it with your screen recording)")
+        self.get_logger().info("run finished. Press Restart to fly again.")
+        last = DroneState()
+        last.status = "finished"
+        self.pub.publish(last)
+
+
+def main():
+    rclpy.init()
+    node = SimNode()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
+
+
+if __name__ == "__main__":
+    main()

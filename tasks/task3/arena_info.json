@@ -1,0 +1,45 @@
+{
+  "home": "A12",
+  "survivors": [
+    {
+      "cell": "B4",
+      "kind": "critical"
+    },
+    {
+      "cell": "G1",
+      "kind": "critical"
+    },
+    {
+      "cell": "I11",
+      "kind": "critical"
+    },
+    {
+      "cell": "B9",
+      "kind": "stable"
+    },
+    {
+      "cell": "E12",
+      "kind": "stable"
+    },
+    {
+      "cell": "E4",
+      "kind": "stable"
+    },
+    {
+      "cell": "I6",
+      "kind": "stable"
+    }
+  ],
+  "obstacles": [
+    "A8",
+    "B1",
+    "C4",
+    "C5",
+    "F4",
+    "F6",
+    "G2",
+    "H8",
+    "I12"
+  ],
+  "note": "Cells: columns A-L left to right, rows 1-12 top to bottom. Obstacles are no-fly cells."
+}

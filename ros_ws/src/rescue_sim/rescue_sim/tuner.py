@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+"""tuner - live PID sliders + plots for Task 2a / 2b.
+
+Sliders publish /pid/gains.  Stage selector: 1 = P only, 2 = P + D, 3 = P + I + D
+(locked sliders are greyed out).  Buttons: restart the run, drop the package (2a).
+The plots show position vs target, and how much P, I and D each contribute.
+"""
+import threading
+import tkinter as tk
+from collections import deque
+from tkinter import ttk
+
+import rclpy
+from rclpy.node import Node
+from std_msgs.msg import String
+
+from rescue_msgs.msg import DroneState, PIDDebug, PIDGains
+
+RANGES = {"kp": (0, 400), "ki": (0, 100), "kd": (0, 500)}
+CLUB = "Aeromodelling Club IIT BHU"
+
+
+class TunerNode(Node):
+    def __init__(self):
+        super().__init__("tuner")
+        self.declare_parameter("task", "2a")
+        self.task = self.get_parameter("task").value
+        self.axes = ["z"] if self.task == "2a" else (["x"] if self.task == "2b1" else ["x", "y"])
+        self.pub_g = self.create_publisher(PIDGains, "/pid/gains", 10)
+        self.pub_e = self.create_publisher(String, "/sim/event", 10)
+        self.create_subscription(DroneState, "/drone/state", self.on_state, 10)
+        self.create_subscription(PIDDebug, "/pid/debug", self.on_dbg, 10)
+        n = 1500
+        self.t = deque(maxlen=n)
+        self.pos = {ax: deque(maxlen=n) for ax in "xyz"}
+        self.tgt = {ax: deque(maxlen=n) for ax in "xyz"}
+        self.terms = {ax: {k: deque(maxlen=n) for k in "pid"} for ax in "xyz"}
+        self.status = ""
+        self.battery = 100.0
+
+    def on_state(self, s):
+        if s.status != "flying":
+            self.status = s.status
+            return
+        if self.t and s.time < self.t[-1]:                   # new run
+            for d in (self.t, *self.pos.values(), *self.tgt.values()):
+                d.clear()
+            for ax in self.terms.values():
+                for d in ax.values():
+                    d.clear()
+        self.t.append(s.time)
+        for ax, v, tg in (("x", s.x, s.target_x), ("y", s.y, s.target_y), ("z", s.z, s.target_z)):
+            self.pos[ax].append(v)
+            self.tgt[ax].append(tg)
+        self.battery = s.battery
+        self.status = "CRASHED" if s.crashed else "flying"
+
+    def on_dbg(self, d):
+        for k in "pid":
+            self.terms[d.axis][k].append(getattr(d, k))
+
+    def send_gains(self, axis, kp, ki, kd, stage):
+        self.pub_g.publish(PIDGains(axis=axis, kp=float(kp), ki=float(ki), kd=float(kd), stage=int(stage)))
+
+    def event(self, name):
+        self.pub_e.publish(String(data=name))
+
+
+def main():
+    rclpy.init()
+    node = TunerNode()
+    threading.Thread(target=rclpy.spin, args=(node,), daemon=True).start()
+
+    import matplotlib
+    matplotlib.use("TkAgg")
+    from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+    from matplotlib.figure import Figure
+
+    root = tk.Tk()
+    root.title(f"PID tuner - {CLUB}")
+    top = ttk.Frame(root, padding=8)
+    top.pack(side="left", fill="y")
+    ttk.Label(top, text=CLUB, font=("TkDefaultFont", 11, "bold")).pack(anchor="w")
+    ttk.Label(top, text=f"Task {node.task}", font=("TkDefaultFont", 10)).pack(anchor="w", pady=(0, 8))
+
+    stage = tk.IntVar(value=1)
+    sliders = {}                                            # (axis, gain) -> Scale
+
+    def push(*_):
+        for ax in node.axes:
+            node.send_gains(ax, *(sliders[(ax, g)].get() for g in ("kp", "ki", "kd")), stage.get())
+
+    def refresh_locks(*_):
+        for (ax, g), sc in sliders.items():
+            locked = (g == "kd" and stage.get() < 2) or (g == "ki" and stage.get() < 3)
+            sc.state(["disabled"] if locked else ["!disabled"])
+        push()
+
+    sf = ttk.LabelFrame(top, text="Stage (unlocks gains)")
+    sf.pack(fill="x", pady=4)
+    for v, txt in ((1, "1  P only"), (2, "2  P + D"), (3, "3  P + I + D")):
+        ttk.Radiobutton(sf, text=txt, variable=stage, value=v, command=refresh_locks).pack(anchor="w")
+    for ax in node.axes:
+        f = ttk.LabelFrame(top, text=f"{ax.upper()} axis")
+        f.pack(fill="x", pady=4)
+        for g, (lo, hi) in RANGES.items():
+            row = ttk.Frame(f)
+            row.pack(fill="x")
+            ttk.Label(row, text=g.upper(), width=3).pack(side="left")
+            sc = ttk.Scale(row, from_=lo, to=hi, orient="horizontal", length=220, command=lambda v: push())
+            sc.set(0)
+            sc.pack(side="left")
+            val = ttk.Label(row, width=5)
+            val.pack(side="left")
+            sc.configure(command=lambda v, val=val: (val.configure(text=f"{float(v):.0f}"), push()))
+            sliders[(ax, g)] = sc
+    ttk.Button(top, text="Start run", command=lambda: node.event("start")).pack(fill="x", pady=(10, 2))
+    ttk.Button(top, text="Restart run", command=lambda: node.event("reset")).pack(fill="x", pady=2)
+    if node.task == "2a":
+        ttk.Button(top, text="Drop the package now", command=lambda: node.event("payload")).pack(fill="x", pady=2)
+    info = ttk.Label(top, text="")
+    info.pack(anchor="w", pady=8)
+
+    fig = Figure(figsize=(7.5, 6), dpi=100)
+    ax1, ax2 = fig.add_subplot(211), fig.add_subplot(212)
+    canvas = FigureCanvasTkAgg(fig, master=root)
+    canvas.get_tk_widget().pack(side="right", fill="both", expand=True)
+
+    def redraw():
+        ax1.clear(); ax2.clear()
+        t = list(node.t)
+        if t:
+            for a in node.axes:
+                ax1.plot(t, list(node.pos[a]), label=f"{a} actual")
+                ax1.plot(t, list(node.tgt[a]), "--", label=f"{a} target")
+                lead = node.axes[0]
+            n = len(node.terms[node.axes[0]]["p"])
+            tt = t[-n:] if n else []
+            for k, name in zip("pid", ("P", "I", "D")):
+                ax2.plot(tt, list(node.terms[node.axes[0]][k]), label=name)
+            ax1.legend(loc="upper left", fontsize=8)
+            ax2.legend(loc="upper left", fontsize=8, ncol=3)
+        ax1.set_ylabel("position (m)"); ax1.grid(alpha=.3)
+        ax2.set_ylabel(f"{node.axes[0]}: P, I, D contribution"); ax2.set_xlabel("time (s)"); ax2.grid(alpha=.3)
+        fig.tight_layout(); canvas.draw_idle()
+        info.configure(text=f"status: {node.status}\nbattery: {node.battery:.0f}%")
+        root.after(150, redraw)
+
+    refresh_locks()
+    redraw()
+    try:
+        root.mainloop()
+    finally:
+        node.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
+
+
+if __name__ == "__main__":
+    main()

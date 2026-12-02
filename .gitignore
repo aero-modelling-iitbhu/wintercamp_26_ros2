@@ -1,0 +1,11 @@
+mentor/
+__pycache__/
+*.pyc
+results/
+student.json
+tasks/task3/saved_gains.json
+tasks/task3/task3_path.png
+ros_ws/build/
+ros_ws/install/
+ros_ws/log/
+*.egg-info/

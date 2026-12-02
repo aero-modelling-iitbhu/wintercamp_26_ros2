@@ -1,0 +1,7 @@
+# Pinned versions (tested in the Ubuntu 22.04 + ROS 2 Humble + Python 3.10 reference container)
+numpy>=1.23,<2          # NumPy 2 breaks ROS 2 Humble's own Python packages (e.g. cv_bridge)
+mujoco==3.9.0
+pillow>=9
+matplotlib>=3.5
+# Task 1 (OpenCV).  NOT YET TESTED on a clean laptop - verify before the camp:
+opencv-python-headless==4.9.0.80

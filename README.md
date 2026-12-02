@@ -1,0 +1,67 @@
+# Drone Rescue Camp - Aeromodelling Club IIT BHU
+
+An earthquake has hit a town. A drone must (1) find the survivors in a photo, (2) learn to hold
+itself steady, and (3) fly a rescue mission. MuJoCo physics + ROS 2 Humble, Ubuntu 22.04, no GPU needed.
+
+## Setup (students)
+    bash setup.sh
+Then open a new terminal.
+
+## Tasks
+| Task | Where | Run |
+|---|---|---|
+| 1 Find the survivors (OpenCV) | `tasks/task1/task1.py` | `cd tasks/task1 && python3 check_task1.py` |
+| 2a Altitude PID | `tasks/task2/pid_controller.py`, `gains_2a.json` | `cd tasks/task2 && python3 task2a.py --stage 1` |
+| 2b X and Y PID | same controller, `gains_2b.json` | `python3 task2b.py --stage 1` |
+| 3 (bonus) Rescue run | `tasks/task3/` | `cd tasks/task3 && python3 task3.py --level 1` |
+
+Live tuning with sliders and plots (ROS 2):
+
+    ros2 launch rescue_sim rescue.launch.py task:=2a controller_file:=$HOME/rescue_sim/tasks/task2/pid_controller.py
+    # task:= 2a | 2b1 (X only) | 2b2 (X and Y) | 2b3 (gust + square path)
+
+Grid convention (everywhere): columns A-L left to right, rows 1-12 top to bottom, e.g. `E4`.
+
+## Layout
+    rescue_core/   pure-Python library: arena generator + renderer, MuJoCo drone, scenarios, scoring
+    ros_ws/src/    rescue_msgs (messages), rescue_sim (sim_node, controller_node, tuner GUI, launch)
+    tasks/         student boilerplate and checkers
+    mentor/        reference solutions, hidden-image/hidden-seed scoring, leaderboard (NOT for students)
+
+## What students send
+Run `python3 set_name.py` once. A finished graded run writes a result file with the student's name in
+`results/` (`result_1_<name>.json`, `result_2a_<name>.json`, `result_2b_<name>.json`).
+Students send you: the result file(s), their code (`task1.py`, `pid_controller.py` + gains), and a screen recording.
+**There is no automatic scoring**: result files hold measurements only (found/missed survivors, overshoot,
+settling time, steady-state error, bronze/silver/gold criteria met). Mentors grade by hand.
+
+## Mentors
+    python3 mentor/make_task1_assets.py --hidden        # practice images + hidden image (mentor/private/, keep private)
+    python3 mentor/results_table.py submitted/ > table.csv                 # all students' measurements in one table
+    python3 mentor/verify_result.py result_2a_NAME.json NAME/pid_controller.py   # checksum + deterministic re-run
+    python3 mentor/run_task1_hidden.py NAME/task1.py                       # what their code finds on the hidden image
+    python3 mentor/run_task2_reference.py 2a|2b NAME/pid_controller.py NAME/gains_2x.json   # fly it with hidden noise seed
+A result file has a checksum, but students can read the code, so it only catches casual edits. `verify_result.py`
+re-runs the submitted controller and gains; flights are deterministic, so genuine numbers reproduce exactly.
+The screen recording is the second check. Change `HIDDEN_SEED` / `RESCUE_HIDDEN_SEED` / `RESCUE_NOISE_SEED` before the camp.
+
+## Flight model (for mentors)
+The drone has a built-in attitude stabiliser (angle mode): roll/pitch commands (1000-2000, 1500 neutral)
+are angle setpoints and throttle is thrust. Students tune only the position loops. Positive output always
+moves the drone in the positive axis direction. Imperfections: 0.1 s motor lag, 0.06 s sensor delay, noise,
+battery sag (-8% thrust over 150 s), a 0.10 kg package drop (2a), a gust and a square path (2b).
+Reference gains (mentor/): 2a Kp 200 / Ki 30 / Kd 150 (overshoot ~8%, settles in ~1 s); 2b Kp 300 / Ki 10 / Kd 250 (meets the gold criteria).
+
+## Task 3 (bonus)
+Unlocked by BRONZE in Task 2b (it saves `tasks/task3/saved_gains.json`). Students edit `tasks/task3/mission.py`
+(`plan_order`, `plan_route`, `mission(api)`) and run `python3 task3.py --level 1..5`. Levels 1-4 use a roomy battery;
+level 5 uses the tight limit. Mentors: `mentor/run_task3.py mission.py pid_controller.py saved_gains.json` re-runs a
+submission on a hidden arena; `results_table.py` includes the Task 3 columns.
+
+## Status
+Done and tested in an Ubuntu 22.04 + ROS 2 Humble container: arena generator, Task 1 + checker,
+MuJoCo drone, Task 2a/2b (headless and live ROS 2), measurements, result files, mentor scripts. Club logo is in.
+Task 3 (bonus mission on the student's own 2b gains, levels 1-5) is built and verified with the reference mission
+(`mentor/reference_mission.py`: 7/7, critical first, no no-fly entries, ~10% battery left at level 5).
+Not done / not tested (no worksheets or quiz: dropped on purpose): the tuner GUI and 3-D viewer on a real screen, `setup.sh` and the pinned OpenCV version on a clean laptop and on an
+ARM64 VM, spinning rotors.
