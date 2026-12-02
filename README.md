@@ -15,10 +15,16 @@ Then open a new terminal.
 | 2b X and Y PID | same controller, `gains_2b.json` | `python3 task2b.py --stage 1` |
 | 3 (bonus) Rescue run | `tasks/task3/` | `cd tasks/task3 && python3 task3.py --level 1` |
 
-Live tuning with sliders and plots (ROS 2):
+Live tuning with sliders and plots (ROS 2). Open three terminals; in each run `source ros_ws/install/setup.bash` first.
+Write the three TODOs in `tasks/task2/pid_controller.py`, then (replace `2a` with `2b1`, `2b2` or `2b3`):
 
-    ros2 launch rescue_sim rescue.launch.py task:=2a controller_file:=$HOME/rescue_sim/tasks/task2/pid_controller.py
-    # task:= 2a | 2b1 (X only) | 2b2 (X and Y) | 2b3 (gust + square path)
+    ros2 run rescue_sim sim_node --ros-args -p task:=2a -p viewer:=true     # terminal 1: simulator + 3-D window
+    ros2 run rescue_sim controller_node --ros-args -p task:=2a              # terminal 2: runs YOUR PIDController
+    ros2 run rescue_sim tuner --ros-args -p task:=2a                        # terminal 3: sliders + plots
+
+Move the sliders, press **Start run**, watch, press **Restart run**, repeat. No gains file to edit.
+Tasks: 2a altitude | 2b1 X only | 2b2 X and Y | 2b3 gust + square path (a bronze run saves your gains for Task 3).
+One-command alternative: `ros2 launch rescue_sim rescue.launch.py task:=2a`.
 
 Grid convention (everywhere): columns A-L left to right, rows 1-12 top to bottom, e.g. `E4`.
 

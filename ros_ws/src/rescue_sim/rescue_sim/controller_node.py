@@ -11,19 +11,27 @@ import rclpy
 from rclpy.node import Node
 
 from rescue_msgs.msg import DroneState, PIDDebug, PIDGains, RCCommand
+from rescue_core.results import ROOT
 from rescue_core.taskrun import load_class
+
+DEFAULT_CONTROLLER = os.path.join(ROOT, "tasks", "task2", "pid_controller.py")
 
 
 class ControllerNode(Node):
     def __init__(self):
         super().__init__("controller_node")
-        self.declare_parameter("controller_file", "")
-        self.declare_parameter("axes", "z")                 # "z" for 2a, "xy" for 2b
-        path = self.get_parameter("controller_file").value
-        if not path or not os.path.exists(path):
+        self.declare_parameter("controller_file", DEFAULT_CONTROLLER)
+        self.declare_parameter("task", "2a")
+        self.declare_parameter("axes", "")                  # normally left empty: "z" for 2a, "xy" for 2b
+        path = self.get_parameter("controller_file").value or DEFAULT_CONTROLLER
+        if not os.path.exists(path):
             raise RuntimeError(f"controller_file not found: {path!r} - pass controller_file:=/path/to/pid_controller.py")
         cls = load_class(path)
-        self.axes = list(self.get_parameter("axes").value)
+        axes = self.get_parameter("axes").value
+        if not axes:
+            task = self.get_parameter("task").value
+            axes = "z" if task == "2a" else ("x" if task == "2b1" else "xy")
+        self.axes = list(axes)
         self.ctrl = {ax: cls() for ax in self.axes}
         self.stage = {ax: 1 for ax in self.axes}
         self.gains = {ax: (0.0, 0.0, 0.0) for ax in self.axes}

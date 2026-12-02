@@ -16,11 +16,11 @@ import rclpy
 from rclpy.node import Node
 from std_msgs.msg import String
 
-from rescue_msgs.msg import DroneState, RCCommand
+from rescue_msgs.msg import DroneState, PIDGains, RCCommand
 from rescue_core.feedback import feedback_2a, feedback_2b
 from rescue_core.runner import DT, Session
 from rescue_core.scenarios import Task2aAltitude, Task2bFull
-from rescue_core.results import write_result
+from rescue_core.results import ROOT, write_result
 from rescue_core.scoring import metrics_task2a, metrics_task2b
 
 
@@ -40,12 +40,14 @@ class SimNode(Node):
         self.declare_parameter("results_dir", os.getcwd())
         self.declare_parameter("autostart", False)
         self.declare_parameter("student_name", "")
-        self.declare_parameter("controller_file", "")
+        self.declare_parameter("controller_file", os.path.join(ROOT, "tasks", "task2", "pid_controller.py"))
         self.task = self.get_parameter("task").value
         self.results_dir = self.get_parameter("results_dir").value
         self.pub = self.create_publisher(DroneState, "/drone/state", 10)
         self.create_subscription(RCCommand, "/drone/rc_command", self.on_cmd, 10)
         self.create_subscription(String, "/sim/event", self.on_event, 10)
+        self.create_subscription(PIDGains, "/pid/gains", self.on_gains, 10)
+        self.gains = {}                                       # latest effective gains per axis (what the controller used)
         self.latest = {"x": 0.0, "y": 0.0, "z": 0.0}
         self.viewer = None
         self.started = bool(self.get_parameter("autostart").value)
@@ -75,6 +77,11 @@ class SimNode(Node):
     # --------------------------------------------------------------- callbacks
     def on_cmd(self, msg):
         self.latest = {"x": msg.pitch - 1500.0, "y": msg.roll - 1500.0, "z": msg.throttle - 1500.0}
+
+    def on_gains(self, g):
+        self.gains[g.axis] = {"kp": float(g.kp),
+                              "ki": float(g.ki) if g.stage >= 3 else 0.0,
+                              "kd": float(g.kd) if g.stage >= 2 else 0.0}
 
     def on_event(self, msg):
         if msg.data == "start":
@@ -144,11 +151,17 @@ class SimNode(Node):
             cf = self.get_parameter("controller_file").value
             if cf:
                 files["pid_controller.py"] = cf
-            res["live_run"] = True                            # gains came from the live tuner; verify with the video
-            res["live_gains_note"] = "live tuner run: gains are not recorded here - send the video"
+            res["live_run"] = True                            # gains came from the live tuner sliders
+            res["gains"] = {ax: self.gains[ax] for ax in ("z",) if ax in self.gains} if self.task == "2a" else \
+                           {ax: self.gains[ax] for ax in ("x", "y") if ax in self.gains}
             path = write_result(name_task, res, name=self.get_parameter("student_name").value or None,
                                 files=files, out_dir=self.results_dir or None)
             self.get_logger().info(f"RESULT FILE written: {path}  (send it with your screen recording)")
+            if self.task == "2b3" and m.get("bronze") and {"x", "y"} <= set(self.gains):
+                gp = os.path.join(ROOT, "tasks", "task3", "saved_gains.json")
+                with open(gp, "w") as f:
+                    json.dump({ax: self.gains[ax] for ax in ("x", "y")}, f, indent=2)
+                self.get_logger().info("BRONZE! Your x/y gains are saved for Task 3.")
         self.get_logger().info("run finished. Press Restart to fly again.")
         last = DroneState()
         last.status = "finished"
