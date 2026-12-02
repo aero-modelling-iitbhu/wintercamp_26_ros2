@@ -110,3 +110,40 @@ class Task2bFull(Scenario):
             state["gust_on"] = False
             sim.set_wind(0.0, 0.0, 0.0)
 
+
+
+class Practice(Scenario):
+    """Free tuning (live tuner).  The target never moves and nothing happens unless you ask for it.
+
+    The drone starts already flying, and the "textbook" effects are made visible: motor lag, sensor delay,
+    air drag and battery drain are (almost) removed, so with P only it keeps swinging, and every bit of D
+    damps the swing a little more.  The scripted TEST runs keep all the imperfections.
+    """
+    name = "practice"
+    duration = 3600.0
+
+    def __init__(self, task: str = "2a"):
+        self.task = task
+        self.student_axes = ("z",) if task == "2a" else (("x",) if task == "2b1" else ("x", "y"))
+        # where the drone starts, and the fixed target, relative to the home pad (x, y) and in metres (z)
+        if task == "2a":
+            self.start, self.goal = (0.0, 0.0, 1.0), (0.0, 0.0, 1.5)
+        else:
+            dy = 0.0 if task == "2b1" else -0.8
+            self.start, self.goal = (0.0, 0.0, 2.0), (-0.8, dy, 2.0)
+
+    def start_position(self, home_xy):
+        return home_xy[0] + self.start[0], home_xy[1] + self.start[1], self.start[2]
+
+    def target(self, t, state):
+        hx, hy = state["home_xy"]
+        return hx + self.goal[0], hy + self.goal[1], self.goal[2]
+
+    def config_overrides(self) -> dict:
+        # drag cancels the small destabilising effect of the 50 Hz loop and the attitude response
+        return dict(motor_lag_s=0.0, latency_s=0.0, noise_xy_m=0.001, noise_z_m=0.001, sag_total=0.0,
+                    drag=PRACTICE_DRAG, ideal_attitude=True,
+                    battery_hover_rate=0.0, battery_speed_rate=0.0)
+
+
+PRACTICE_DRAG = 0.018

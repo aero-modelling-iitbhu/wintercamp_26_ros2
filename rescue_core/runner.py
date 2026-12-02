@@ -62,6 +62,10 @@ class Session:
         self.k = 0
         self.seen_high = False
         self.sim.set_command(armed=False)
+        self.airborne = hasattr(scenario, "start_position")
+        if self.airborne:                                     # practice: already flying
+            self.sim.start_flying(*scenario.start_position(self.state["home_xy"]))
+            self.state["t_takeoff"] = self.log.t_takeoff = 0.0
 
     @property
     def t(self):
@@ -92,7 +96,7 @@ class Session:
         t, sim, st = self.t, self.sim, self.state
         m, tgt = self._m, self._tgt
         meas = (m.x, m.y, m.z)
-        sim.set_command(armed=t >= 0.5)
+        sim.set_command(armed=self.airborne or t >= 0.5)
         self.scenario.events(t, DT, sim, st)
         active = self.student_axes_active()
         out = {}

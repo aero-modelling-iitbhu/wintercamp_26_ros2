@@ -4,7 +4,8 @@
 Topics:  publishes  /drone/state (rescue_msgs/DroneState)   50 Hz
          subscribes /drone/rc_command (rescue_msgs/RCCommand)  <- the student controller
                     /sim/event (std_msgs/String): "reset" | "payload"
-                    /sim/event (std_msgs/String): "start" | "reset" | "payload"
+                    /sim/event (std_msgs/String): "practice" | "test" | "start" | "reset" | "payload"
+Modes:  "practice" (default): fixed target, no surprises, no result file.   "test": the scripted run.
 Parameters: task  ("2a" | "2b1" | "2b2" | "2b3"),  viewer (bool),  results_dir (str),
             autostart (bool, default false: the run waits for the tuner's Start button)
 """
@@ -21,7 +22,7 @@ from std_msgs.msg import String
 from rescue_msgs.msg import DroneState, PIDGains, RCCommand
 from rescue_core.feedback import feedback_2a, feedback_2b
 from rescue_core.runner import DT, Session
-from rescue_core.scenarios import Task2aAltitude, Task2bFull
+from rescue_core.scenarios import Practice, Task2aAltitude, Task2bFull
 from rescue_core.results import ROOT, write_result
 from rescue_core.scoring import metrics_task2a, metrics_task2b
 
@@ -40,6 +41,7 @@ class SimNode(Node):
         self.declare_parameter("task", "2a")
         self.declare_parameter("viewer", False)
         self.declare_parameter("results_dir", os.getcwd())
+        self.declare_parameter("mode", "practice")
         self.declare_parameter("autostart", False)
         self.declare_parameter("student_name", "")
         self.declare_parameter("controller_file", os.path.join(ROOT, "tasks", "task2", "pid_controller.py"))
@@ -52,6 +54,7 @@ class SimNode(Node):
         self.gains = {}                                       # latest effective gains per axis (what the controller used)
         self.latest = {"x": 0.0, "y": 0.0, "z": 0.0}
         self.viewer = None
+        self.mode = self.get_parameter("mode").value
         self.started = bool(self.get_parameter("autostart").value)
         self._new_session()
         if self.get_parameter("viewer").value:
@@ -61,10 +64,11 @@ class SimNode(Node):
 
     # ------------------------------------------------------------------ setup
     def _new_session(self):
-        self.ses = Session(make_scenario(self.task))
+        self.ses = Session(Practice(self.task) if self.mode == "practice" else make_scenario(self.task))
         self.done = False
         self.latest = {"x": 0.0, "y": 0.0, "z": 0.0}
-        self.get_logger().info("run started" if self.started else "waiting for 'start' (press Start in the tuner)")
+        self.get_logger().info(f"{self.mode} run started" if self.started else
+                               "waiting: press 'Practice' or 'Test run' in the tuner")
 
     def _open_viewer(self):
         """Open the 3-D window in the background.  Opening it can hang on some machines, and that must
@@ -119,7 +123,9 @@ class SimNode(Node):
             if not self.started:
                 self.started = True
                 self.get_logger().info("run started")
-        elif msg.data == "reset":
+        elif msg.data in ("practice", "test", "reset"):
+            if msg.data != "reset":
+                self.mode = msg.data
             self.started = True
             self._new_session()
         elif msg.data == "payload":
@@ -155,6 +161,13 @@ class SimNode(Node):
         self.done = True
         ses = self.ses
         sc = ses.scenario
+        if self.mode == "practice":
+            why = f" ({ses.sim.crash_reason})" if ses.sim.crashed else ""
+            self.get_logger().info(f"practice flight ended{why}. Press Restart to fly again.")
+            last = DroneState()
+            last.status = "crashed" if ses.sim.crashed else "finished"
+            self.pub.publish(last)
+            return
         if self.task == "2a":
             m = metrics_task2a(ses.log, sc)
             res = {"metrics": m}

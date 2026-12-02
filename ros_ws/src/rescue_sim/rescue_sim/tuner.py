@@ -2,9 +2,12 @@
 """tuner - live PID sliders + plots for Task 2a / 2b.
 
 Sliders publish /pid/gains.  Stage selector: 1 = P only, 2 = P + D, 3 = P + I + D
-(locked sliders are greyed out).  Buttons: restart the run, drop the package (2a).
+(locked sliders are greyed out).  Buttons: practice (fixed target), restart, test run, drop the package (2a).
 The plots show position vs target, and how much P, I and D each contribute.
 """
+import os
+import signal
+import sys
 import threading
 import time
 import tkinter as tk
@@ -17,7 +20,7 @@ from std_msgs.msg import String
 
 from rescue_msgs.msg import DroneState, PIDDebug, PIDGains
 
-RANGES = {"kp": (0, 400), "ki": (0, 100), "kd": (0, 500)}
+RANGES = {"kp": (0, 400), "ki": (0, 100), "kd": (0, 300)}
 CLUB = "Aeromodelling Club IIT BHU"
 
 
@@ -137,8 +140,10 @@ def main():
             val.pack(side="left")
             sc.configure(command=lambda v, val=val: (val.configure(text=f"{float(v):.0f}"), push()))
             sliders[(ax, g)] = sc
-    ttk.Button(top, text="Start run", command=lambda: node.event("start")).pack(fill="x", pady=(10, 2))
-    ttk.Button(top, text="Restart run", command=lambda: node.event("reset")).pack(fill="x", pady=2)
+    ttk.Button(top, text="Practice (fixed target)", command=lambda: node.event("practice")).pack(fill="x", pady=(10, 2))
+    ttk.Button(top, text="Restart", command=lambda: node.event("reset")).pack(fill="x", pady=2)
+    ttk.Button(top, text="TEST run (writes result file)",
+               command=lambda: node.event("test")).pack(fill="x", pady=(10, 2))
     if node.task == "2a":
         ttk.Button(top, text="Drop the package now", command=lambda: node.event("payload")).pack(fill="x", pady=2)
     info = ttk.Label(top, text="")
@@ -166,6 +171,11 @@ def main():
                     ax2.plot(t[-n:], terms[k][-n:], label=name)
             ax1.legend(loc="upper left", fontsize=8)
             ax2.legend(loc="upper left", fontsize=8, ncol=3)
+        if t:                                                # steady scale: the target line must not seem to move
+            targets = [v for a in node.axes for v in node.tgt[a]]
+            values = [v for a in node.axes for v in node.pos[a]]
+            if targets and values:
+                ax1.set_ylim(min(min(targets) - 1.2, min(values) - 0.1), max(max(targets) + 1.2, max(values) + 0.1))
         ax1.set_ylabel("position (m)"); ax1.grid(alpha=.3)
         ax2.set_ylabel(f"{node.axes[0]}: P, I, D contribution"); ax2.set_xlabel("time (s)"); ax2.grid(alpha=.3)
         fig.tight_layout(); canvas.draw_idle()
@@ -181,12 +191,18 @@ def main():
     refresh_locks()
     keep_sending()
     redraw()
+    def quit_on_signal(*_):                                  # Ctrl+C in the terminal closes the window
+        root.quit()
+
+    signal.signal(signal.SIGINT, quit_on_signal)             # after rclpy.init, which sets its own handler
+    signal.signal(signal.SIGTERM, quit_on_signal)
     try:
-        root.mainloop()
+        root.mainloop()                                      # redraw() wakes Python often enough to see signals
     finally:
-        node.destroy_node()
         if rclpy.ok():
             rclpy.shutdown()
+        sys.stdout.flush()
+        os._exit(0)                                          # the ROS spin thread would otherwise abort on exit
 
 
 if __name__ == "__main__":

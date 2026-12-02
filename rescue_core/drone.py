@@ -42,6 +42,7 @@ class SimConfig:
     # attitude stabiliser (not for students to touch)
     att_wn: float = 14.0
     att_zeta: float = 0.9
+    ideal_attitude: bool = False       # practice mode: the drone tilts instantly to the commanded angle
 
 
 @dataclass
@@ -98,6 +99,15 @@ class DroneSim:
         if armed is not None:
             self.cmd["armed"] = bool(armed)
 
+    def start_flying(self, x, y, z):
+        """Put the drone in the air, level, at rest, with the motors already at hover (practice mode)."""
+        self.data.qpos[:3] = (x, y, z)
+        self.data.qvel[:] = 0.0
+        mujoco.mj_forward(self.model, self.data)
+        self.thrust = DRONE_MASS * G
+        self.cmd.update(throttle=1500.0, armed=True)
+        self._buf.extend([self._true_pos()] * self._buf.maxlen)
+
     # -------------------------------------------------------- disturbances
     def set_wind(self, wx=0.0, wy=0.0, wz=0.0):
         self.wind = np.array([wx, wy, wz], dtype=float)
@@ -130,6 +140,13 @@ class DroneSim:
 
     def _physics_step(self):
         cfg, d, m = self.cfg, self.data, self.model
+        if cfg.ideal_attitude and self.cmd["armed"] and not self.crashed:
+            hp = (self.cmd["pitch"] - 1500.0) / 500.0 * TILT_MAX / 2.0
+            hr = -(self.cmd["roll"] - 1500.0) / 500.0 * TILT_MAX / 2.0
+            d.qpos[3:7] = (np.cos(hp) * np.cos(hr), np.cos(hp) * np.sin(hr),
+                           np.sin(hp) * np.cos(hr), -np.sin(hp) * np.sin(hr))
+            d.qvel[3:6] = 0.0
+            mujoco.mj_forward(m, d)
         R = d.xmat[self.bid].reshape(3, 3)
         roll, pitch, yaw = self._euler(R)
 
@@ -156,6 +173,8 @@ class DroneSim:
             I[2] * (kp * (-yaw) - kd * w_body[2]),
         ]) if armed else -0.05 * w_body
 
+        if cfg.ideal_attitude and armed:
+            tau_body = np.zeros(3)
         force = R[:, 2] * self.thrust + self.wind - cfg.drag * d.qvel[:3]
         d.xfrc_applied[self.bid, :3] = force
         d.xfrc_applied[self.bid, 3:] = R @ tau_body

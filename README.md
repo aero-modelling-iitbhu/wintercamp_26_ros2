@@ -22,7 +22,10 @@ Write the three TODOs in `tasks/task2/pid_controller.py`, then (replace `2a` wit
     ros2 run rescue_sim controller_node --ros-args -p task:=2a              # terminal 2: runs YOUR PIDController
     ros2 run rescue_sim tuner --ros-args -p task:=2a                        # terminal 3: sliders + plots
 
-Move the sliders, press **Start run**, watch, press **Restart run**, repeat. No gains file to edit.
+Press **Practice (fixed target)**, move the sliders, watch; **Restart** puts the drone back. No gains file to edit.
+Practice mode is the textbook drone (no lag, delay, drag or battery sag): P alone keeps swinging, each bit of D damps
+it a little more, and the target never moves. **TEST run** is the real challenge (lag, noise, sag, target steps, package
+drop / gust) and writes the result file. Gains usually need a little more D there.
 Tasks: 2a altitude | 2b1 X only | 2b2 X and Y | 2b3 gust + square path (a bronze run saves your gains for Task 3).
 One-command alternative: `ros2 launch rescue_sim rescue.launch.py task:=2a`.
 
