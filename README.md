@@ -5,7 +5,7 @@ itself steady, and (3) fly a rescue mission. MuJoCo physics + ROS 2 Humble, Ubun
 
 ## Setup (students)
     bash setup.sh
-Then open a new terminal.
+Then, in every terminal you use: `source env.sh` (from the repo folder).
 
 ## Tasks
 | Task | Where | Run |
@@ -15,7 +15,7 @@ Then open a new terminal.
 | 2b X and Y PID | same controller, `gains_2b.json` | `python3 task2b.py --stage 1` |
 | 3 (bonus) Rescue run | `tasks/task3/` | `cd tasks/task3 && python3 task3.py --level 1` |
 
-Live tuning with sliders and plots (ROS 2). Open three terminals; in each run `source ros_ws/install/setup.bash` first.
+Live tuning with sliders and plots (ROS 2). Open three terminals; in each run `source ~/wintercamp_26_ros2/env.sh` first (use your clone's path).
 Write the three TODOs in `tasks/task2/pid_controller.py`, then (replace `2a` with `2b1`, `2b2` or `2b3`):
 
     ros2 run rescue_sim sim_node --ros-args -p task:=2a -p viewer:=true     # terminal 1: simulator + 3-D window
