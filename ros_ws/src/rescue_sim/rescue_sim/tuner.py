@@ -87,6 +87,8 @@ def main():
     sliders = {}                                            # (axis, gain) -> Scale
 
     def push(*_):
+        if len(sliders) < 3 * len(node.axes):                # window still being built
+            return
         for ax in node.axes:
             node.send_gains(ax, *(sliders[(ax, g)].get() for g in ("kp", "ki", "kd")), stage.get())
 
@@ -128,16 +130,19 @@ def main():
 
     def redraw():
         ax1.clear(); ax2.clear()
-        t = list(node.t)
+        t = list(node.t)                                     # snapshots: the ROS thread keeps appending
         if t:
             for a in node.axes:
-                ax1.plot(t, list(node.pos[a]), label=f"{a} actual")
-                ax1.plot(t, list(node.tgt[a]), "--", label=f"{a} target")
-                lead = node.axes[0]
-            n = len(node.terms[node.axes[0]]["p"])
-            tt = t[-n:] if n else []
+                pos, tgt = list(node.pos[a]), list(node.tgt[a])
+                m = min(len(t), len(pos), len(tgt))
+                ax1.plot(t[-m:], pos[-m:], label=f"{a} actual")
+                ax1.plot(t[-m:], tgt[-m:], "--", label=f"{a} target")
+            lead = node.axes[0]
+            terms = {k: list(node.terms[lead][k]) for k in "pid"}
+            n = min([len(t)] + [len(v) for v in terms.values()])
             for k, name in zip("pid", ("P", "I", "D")):
-                ax2.plot(tt, list(node.terms[node.axes[0]][k]), label=name)
+                if n:
+                    ax2.plot(t[-n:], terms[k][-n:], label=name)
             ax1.legend(loc="upper left", fontsize=8)
             ax2.legend(loc="upper left", fontsize=8, ncol=3)
         ax1.set_ylabel("position (m)"); ax1.grid(alpha=.3)
