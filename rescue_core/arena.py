@@ -8,7 +8,7 @@ import numpy as np
 
 from .grid import N, make_cell, neighbours, parse_cell
 
-HOME_CELL = "A12"            # landing pad (bottom-left corner)
+HOME_CELL = "F7"             # landing pad (next to the centre of the arena)
 N_STANDING = 6
 N_COLLAPSED = 3
 N_CRITICAL = 3

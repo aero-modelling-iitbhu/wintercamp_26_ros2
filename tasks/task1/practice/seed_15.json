@@ -1,13 +1,13 @@
 {
   "seed": 15,
-  "home": "A12",
+  "home": "F7",
   "standing": [
+    "A11",
+    "C10",
     "D5",
-    "D8",
-    "G8",
-    "J10",
-    "K1",
-    "L9"
+    "H8",
+    "J8",
+    "K1"
   ],
   "collapsed": [
     "B2",
@@ -24,15 +24,15 @@
       "kind": "critical"
     },
     {
-      "cell": "L12",
+      "cell": "K8",
       "kind": "critical"
     },
     {
-      "cell": "D10",
+      "cell": "D3",
       "kind": "stable"
     },
     {
-      "cell": "D3",
+      "cell": "E10",
       "kind": "stable"
     },
     {
@@ -40,7 +40,7 @@
       "kind": "stable"
     },
     {
-      "cell": "J8",
+      "cell": "L12",
       "kind": "stable"
     }
   ],

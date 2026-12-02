@@ -14,7 +14,7 @@ The rules
     the faster you go.  Wasteful routes run out and the drone drops where it is.
 
 What you can use  (api = the object passed to mission)
-  api.home                    the home cell, e.g. "A12"
+  api.home                    the home cell, e.g. "F7"
   api.survivors               list of {"cell": "E4", "kind": "critical" | "stable"}  (shuffled!)
   api.obstacles               list of no-fly cells
   api.takeoff()               climb from the pad to cruise height (1.5 m)

@@ -31,7 +31,7 @@ RESCUE_MAX_SPEED = 0.35        # m/s
 TIME_LIMIT_S = 300.0
 OUT_LIMIT = 400.0
 CAPACITY_PRACTICE = 400.0      # battery units for levels 1-4 (generous)
-CAPACITY_LIMIT = 100.0         # battery units for level 5 (the limit)
+CAPACITY_LIMIT = 75.0          # battery units for level 5 (the limit)
 
 
 class MissionOver(Exception):

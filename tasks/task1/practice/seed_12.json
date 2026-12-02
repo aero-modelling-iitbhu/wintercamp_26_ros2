@@ -1,53 +1,53 @@
 {
   "seed": 12,
-  "home": "A12",
+  "home": "F7",
   "standing": [
-    "C10",
-    "E12",
+    "B3",
+    "E4",
     "G1",
-    "G3",
-    "H9",
-    "I9"
+    "H4",
+    "K7",
+    "L12"
   ],
   "collapsed": [
-    "B1",
-    "J7",
-    "L1"
+    "G11",
+    "J5",
+    "K6"
   ],
   "survivors": [
     {
-      "cell": "A1",
+      "cell": "D4",
       "kind": "critical"
     },
     {
-      "cell": "H3",
+      "cell": "K5",
       "kind": "critical"
     },
     {
-      "cell": "J8",
+      "cell": "L1",
       "kind": "critical"
     },
     {
-      "cell": "C5",
+      "cell": "A12",
       "kind": "stable"
     },
     {
-      "cell": "C8",
+      "cell": "H7",
       "kind": "stable"
     },
     {
-      "cell": "K4",
+      "cell": "J12",
       "kind": "stable"
     },
     {
-      "cell": "L12",
+      "cell": "L9",
       "kind": "stable"
     }
   ],
   "trees": [],
   "rubble_types": {
-    "B1": 1,
-    "J7": 2,
-    "L1": 0
+    "G11": 1,
+    "J5": 2,
+    "K6": 0
   }
 }

@@ -65,12 +65,12 @@ class Task2bFull(Scenario):
     duration = 150.0
     stage = 3
     TAKEOFF_Z = 2.0
-    P1 = (-2.0, -2.0)
+    P1 = (-1.5, -1.5)             # hold point, a short hop from the central home pad
     HOLD_END = 40.0               # seconds after takeoff (hold window)
     GUST_T = 40.0                 # seconds after takeoff
     GUST_LEN = 4.0
     GUST_N = (1.4, -1.0)          # newtons (x, y)
-    SQUARE = ((-2.0, -2.0), (0.0, -2.0), (0.0, 0.0), (-2.0, 0.0), (-2.0, -2.0))
+    SQUARE = ((-1.5, -1.5), (0.5, -1.5), (0.5, 0.5), (-1.5, 0.5), (-1.5, -1.5))   # centred on home
     LEG_S = 14.0
     SQUARE_T0 = 50.0              # seconds after takeoff
 

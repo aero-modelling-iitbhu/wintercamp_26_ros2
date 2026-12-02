@@ -41,7 +41,15 @@ class ControllerNode(Node):
         self.create_subscription(DroneState, "/drone/state", self.on_state, 10)
         self.create_subscription(PIDGains, "/pid/gains", self.on_gains, 10)
         self._warned = False
+        self._silent = 0                                    # ticks with gains set but zero output
+        self.create_timer(3.0, self.check_alone)
         self.get_logger().info(f"controller_node ready: {self.axes} from {path}")
+
+    def check_alone(self):
+        n = self.count_publishers("/drone/rc_command")
+        if n > 1:
+            self.get_logger().warn(f"{n} controllers are commanding the drone at once! Close the old "
+                                   "controller_node terminals (or run: pkill -f controller_node) and start one.")
 
     def on_gains(self, g):
         if g.axis in self.ctrl:
@@ -78,6 +86,11 @@ class ControllerNode(Node):
                     self.get_logger().error(f"your controller raised an error: {e!r}")
                     self._warned = True
                 out = 0.0
+            if out == 0.0 and c.kp > 0 and abs(tgt[ax] - meas[ax]) > 0.2:
+                self._silent += 1
+                if self._silent == 100:                      # 2 s of nothing
+                    self.get_logger().warn("Kp is set but your controller outputs 0. Did you write the TODOs "
+                                           "in pid_controller.py (and save the file, then restart this node)?")
             p, i, d = getattr(c, "last_terms", (0.0, 0.0, 0.0))
             dbg = PIDDebug(axis=ax, error=float(tgt[ax] - meas[ax]), p=float(p), i=float(i), d=float(d), output=out)
             self.dbg.publish(dbg)
