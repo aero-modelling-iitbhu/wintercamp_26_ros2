@@ -17,7 +17,9 @@ python3 -m pip install --user -r "$HERE/requirements.txt"
 python3 -m pip install --user -e "$HERE"
 
 echo "== build the ROS 2 packages"
+set +u   # ROS setup scripts use unset variables
 source /opt/ros/humble/setup.bash
+set -u
 ( cd "$HERE/ros_ws" && colcon build )
 
 echo "== check"
