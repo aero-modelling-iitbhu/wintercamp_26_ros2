@@ -6,6 +6,7 @@ Sliders publish /pid/gains.  Stage selector: 1 = P only, 2 = P + D, 3 = P + I + 
 The plots show position vs target, and how much P, I and D each contribute.
 """
 import threading
+import time
 import tkinter as tk
 from collections import deque
 from tkinter import ttk
@@ -37,8 +38,24 @@ class TunerNode(Node):
         self.terms = {ax: {k: deque(maxlen=n) for k in "pid"} for ax in "xyz"}
         self.status = ""
         self.battery = 100.0
+        self.last_state = 0.0                                # wall time of the last message from sim_node
+        self.last_debug = 0.0                                # ... and from controller_node
+        self.zero_ticks = 0                                  # controller silent although Kp is set
+        self.kp = {}
+
+    def problem(self):
+        """A plain-language reason why nothing is happening, or ''."""
+        now = time.time()
+        if now - self.last_state > 3.0:
+            return "NO DATA from the simulator.\nIs sim_node (terminal 1) running?\nIf it is: Ctrl+C there, start it again."
+        if self.status == "flying" and now - self.last_debug > 3.0:
+            return "No controller is answering.\nStart controller_node (terminal 2)."
+        if self.zero_ticks > 50:
+            return "Your controller outputs 0.\nWrite the TODOs in pid_controller.py,\nsave, restart controller_node."
+        return ""
 
     def on_state(self, s):
+        self.last_state = time.time()
         if s.status != "flying":
             self.status = s.status
             return
@@ -56,10 +73,14 @@ class TunerNode(Node):
         self.status = "CRASHED" if s.crashed else "flying"
 
     def on_dbg(self, d):
+        self.last_debug = time.time()
+        silent = d.output == 0.0 and self.kp.get(d.axis, 0.0) > 0 and abs(d.error) > 0.2
+        self.zero_ticks = self.zero_ticks + 1 if silent else 0
         for k in "pid":
             self.terms[d.axis][k].append(getattr(d, k))
 
     def send_gains(self, axis, kp, ki, kd, stage):
+        self.kp[axis] = float(kp)
         self.pub_g.publish(PIDGains(axis=axis, kp=float(kp), ki=float(ki), kd=float(kd), stage=int(stage)))
 
     def event(self, name):
@@ -148,10 +169,17 @@ def main():
         ax1.set_ylabel("position (m)"); ax1.grid(alpha=.3)
         ax2.set_ylabel(f"{node.axes[0]}: P, I, D contribution"); ax2.set_xlabel("time (s)"); ax2.grid(alpha=.3)
         fig.tight_layout(); canvas.draw_idle()
-        info.configure(text=f"status: {node.status}\nbattery: {node.battery:.0f}%")
+        problem = node.problem()
+        info.configure(text=problem or f"status: {node.status}\nbattery: {node.battery:.0f}%",
+                       foreground="#c0392b" if problem else "")
         root.after(150, redraw)
 
+    def keep_sending():
+        push()
+        root.after(1000, keep_sending)
+
     refresh_locks()
+    keep_sending()
     redraw()
     try:
         root.mainloop()

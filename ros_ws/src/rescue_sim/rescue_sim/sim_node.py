@@ -10,8 +10,10 @@ Parameters: task  ("2a" | "2b1" | "2b2" | "2b3"),  viewer (bool),  results_dir (
 """
 import json
 import os
+import threading
 import time
 
+import mujoco
 import rclpy
 from rclpy.node import Node
 from std_msgs.msg import String
@@ -65,14 +67,43 @@ class SimNode(Node):
         self.get_logger().info("run started" if self.started else "waiting for 'start' (press Start in the tuner)")
 
     def _open_viewer(self):
-        try:
-            import mujoco.viewer
-            self.viewer = mujoco.viewer.launch_passive(self.ses.sim.model, self.ses.sim.data)
-            self.viewer.cam.azimuth, self.viewer.cam.elevation, self.viewer.cam.distance = 60, -28, 9.0
-            self.viewer.cam.lookat[:] = (0, 0, 1.0)
-        except Exception as e:                                   # no display / no GL
-            self.get_logger().warn(f"could not open the 3-D viewer ({e}); running without it")
+        """Open the 3-D window in the background.  Opening it can hang on some machines, and that must
+        never stop the simulator.  The window has its own copy of the scene, so Restart does not reopen it."""
+        self._vmodel = self.ses.sim.model
+        self._vdata = mujoco.MjData(self._vmodel)
+
+        def opener():
+            try:
+                import mujoco.viewer as mjviewer
+                v = mjviewer.launch_passive(self._vmodel, self._vdata)
+                v.cam.azimuth, v.cam.elevation, v.cam.distance = 60, -28, 9.0
+                v.cam.lookat[:] = (0, 0, 1.0)
+                self.viewer = v
+                self.get_logger().info("3-D window is open")
+            except Exception as e:                               # no display / no GL
+                self.get_logger().warn(f"could not open the 3-D window ({e}); running without it")
+
+        self._opener = threading.Thread(target=opener, daemon=True)
+        self._opener.start()
+        self._viewer_check = self.create_timer(10.0, self._check_viewer)
+
+    def _check_viewer(self):
+        self._viewer_check.cancel()
+        if self.viewer is None and self._opener.is_alive():
+            self.get_logger().warn("the 3-D window did not open. The simulator is running without it - "
+                                   "to try again, press Ctrl+C here and start sim_node once more.")
+
+    def _show(self):
+        v = self.viewer
+        if v is None:
+            return
+        if not v.is_running():                                   # window closed by the user
             self.viewer = None
+            return
+        with v.lock():
+            self._vdata.qpos[:] = self.ses.sim.data.qpos
+            mujoco.mj_forward(self._vmodel, self._vdata)
+        v.sync()
 
     # --------------------------------------------------------------- callbacks
     def on_cmd(self, msg):
@@ -89,12 +120,8 @@ class SimNode(Node):
                 self.started = True
                 self.get_logger().info("run started")
         elif msg.data == "reset":
-            if self.viewer is not None:
-                self.viewer.close()
             self.started = True
             self._new_session()
-            if self.get_parameter("viewer").value:
-                self._open_viewer()
         elif msg.data == "payload":
             self.ses.sim.drop_payload(0.10)
             self.get_logger().info("package dropped on the drone (+0.10 kg)")
@@ -111,8 +138,7 @@ class SimNode(Node):
             w = DroneState()
             w.status, w.x, w.y, w.z = "waiting", float(m.x), float(m.y), float(m.z)
             self.pub.publish(w)
-            if self.viewer is not None and self.viewer.is_running():
-                self.viewer.sync()
+            self._show()
             return
         s = DroneState()
         s.time = float(ses.t)
@@ -123,11 +149,7 @@ class SimNode(Node):
         s.status = "flying"
         self.pub.publish(s)
         ses.step(self.latest)
-        if self.viewer is not None:
-            if self.viewer.is_running():
-                self.viewer.sync()
-            else:
-                self.viewer = None
+        self._show()
 
     def _finish(self):
         self.done = True
@@ -176,6 +198,11 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
+        if getattr(node, "_opener", None) is not None:       # the 3-D window's threads block a normal exit
+            if node.viewer is not None:
+                node.viewer.close()
+                time.sleep(0.5)
+            os._exit(0)
         node.destroy_node()
         if rclpy.ok():
             rclpy.shutdown()
