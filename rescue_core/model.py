@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import io
+import json
 
 import numpy as np
 
@@ -89,19 +90,72 @@ def _survivor_xml(layout):
     return "\n".join(parts)
 
 
+ARM = 0.16                        # motor positions are (+-ARM, +-ARM)
+ROTORS = ((1, 1), (-1, 1), (-1, -1), (1, -1))        # front-left, back-left, back-right, front-right
+PACKAGE_POS = (0.0, 0.0, 0.092)   # where the package sits on the drone
+HIDDEN_Z = -50.0                  # geoms parked far below the ground are invisible
+
+
+def _drone_xml() -> str:
+    """A small quadcopter.  Only `d_body` and the feet collide; everything else is for looks.
+    The rotor blades and the package are animated by rescue_core.visuals.DroneVisuals."""
+    ghost = 'contype="0" conaffinity="0"'
+    carbon, shell, metal = "0.10 0.11 0.13 1", "0.18 0.20 0.26 1", "0.62 0.64 0.68 1"
+    g = [f'<geom name="d_body" type="box" size="0.07 0.07 0.025" rgba="{carbon}"/>',
+         f'<geom name="d_shell" type="ellipsoid" pos="0 0 0.024" size="0.075 0.058 0.026" rgba="{shell}" {ghost}/>',
+         f'<geom name="d_battery" type="box" pos="-0.012 0 -0.034" size="0.045 0.026 0.011" rgba="0.12 0.35 0.70 1" {ghost}/>',
+         f'<geom name="d_nose" type="box" pos="0.074 0 0.012" size="0.014 0.026 0.012" rgba="0.95 0.45 0.10 1" {ghost}/>',
+         f'<geom name="d_camera" type="sphere" pos="0.078 0 -0.024" size="0.017" rgba="0.05 0.05 0.06 1" {ghost}/>',
+         f'<geom name="d_lens" type="sphere" pos="0.093 0 -0.024" size="0.006" rgba="0.30 0.75 0.95 1" {ghost}/>',
+         f'<geom name="d_antenna" type="capsule" fromto="-0.06 0 0.035 -0.085 0 0.085" size="0.0025" rgba="{carbon}" {ghost}/>']
+    for i, (sx, sy) in enumerate(ROTORS, start=1):
+        x, y = sx * ARM, sy * ARM
+        colour = "0.97 0.46 0.08" if sx > 0 else "0.25 0.62 0.98"         # front orange, back blue
+        led = "0.15 1.0 0.30 1" if sx > 0 else "1.0 0.12 0.10 1"
+        g += [f'<geom name="d_arm{i}" type="capsule" fromto="{0.04 * sx} {0.04 * sy} 0 {x} {y} 0" size="0.011" rgba="{carbon}" {ghost}/>',
+              f'<geom name="d_motor{i}" type="cylinder" pos="{x} {y} 0.014" size="0.022 0.018" rgba="{shell}" {ghost}/>',
+              f'<geom name="d_cap{i}" type="cylinder" pos="{x} {y} 0.035" size="0.008 0.006" rgba="{metal}" {ghost}/>',
+              f'<geom name="d_led{i}" type="sphere" pos="{x} {y} -0.012" size="0.009" rgba="{led}" {ghost}/>',
+              # two-blade propeller (one flat ellipsoid through the hub) and a faint disc that shows its sweep
+              f'<geom name="d_blade{i}" type="ellipsoid" pos="{x} {y} 0.040" size="0.095 0.014 0.0025" rgba="{colour} 1" {ghost}/>',
+              f'<geom name="d_disc{i}" type="cylinder" pos="{x} {y} 0.0385" size="0.096 0.0008" rgba="{colour} 0.16" {ghost}/>']
+    for i, (sx, sy) in enumerate(ROTORS, start=1):
+        g += [f'<geom name="d_leg{i}" type="capsule" fromto="{0.05 * sx} {0.05 * sy} -0.01 {0.12 * sx} {0.12 * sy} -0.045" size="0.005" rgba="{metal}" {ghost}/>',
+              f'<geom name="d_foot{i}" type="sphere" pos="{0.12 * sx} {0.12 * sy} -0.045" size="0.012" rgba="{carbon}"/>']
+    # the 100 g package: parked out of sight until it is put on the drone
+    px, py = PACKAGE_POS[0], PACKAGE_POS[1]
+    g += [f'<geom name="pkg_box" type="box" pos="{px} {py} {HIDDEN_Z}" size="0.062 0.062 0.042" rgba="0.72 0.52 0.30 1" {ghost}/>',
+          f'<geom name="pkg_tape1" type="box" pos="{px} {py} {HIDDEN_Z}" size="0.0635 0.013 0.0435" rgba="0.96 0.96 0.94 1" {ghost}/>',
+          f'<geom name="pkg_tape2" type="box" pos="{px} {py} {HIDDEN_Z}" size="0.013 0.0635 0.0438" rgba="0.96 0.96 0.94 1" {ghost}/>']
+    return "\n      ".join(g)
+
+
+_GROUND_CACHE: dict[str, bytes] = {}
+
+
+def _ground_png(layout: dict) -> bytes:
+    """Drawing the ground takes a second or two, so a Restart reuses it."""
+    key = json.dumps(layout, sort_keys=True, default=str)
+    if key not in _GROUND_CACHE:
+        png = io.BytesIO()
+        render_terrain(layout).save(png, format="PNG")
+        _GROUND_CACHE[key] = png.getvalue()
+    return _GROUND_CACHE[key]
+
+
 def build_xml(layout: dict, seed_for_style: int = 1) -> tuple[str, dict]:
     rng = np.random.default_rng(layout["seed"] + seed_for_style)
     hx, hy = cell_to_xy(layout["home"])
-    png = io.BytesIO()
-    render_terrain(layout).save(png, format="PNG")
-    assets = {"ground.png": png.getvalue()}
+    assets = {"ground.png": _ground_png(layout)}
     xml = f"""
 <mujoco model="rescue_town">
   <option timestep="0.002" gravity="0 0 -9.81" integrator="implicitfast"/>
+  <statistic center="0 0 1" extent="9"/>
   <visual>
     <global offwidth="960" offheight="960"/>
     <headlight ambient="0.42 0.42 0.42" diffuse="0.40 0.40 0.40" specular="0 0 0"/>
-    <quality shadowsize="2048"/>
+    <quality shadowsize="4096"/>
+    <map shadowclip="0.6" shadowscale="0.5" znear="0.005"/>
     <rgba haze="0.82 0.78 0.72 1"/>
   </visual>
   <asset>
@@ -119,20 +173,7 @@ def build_xml(layout: dict, seed_for_style: int = 1) -> tuple[str, dict]:
     <body name="drone" pos="{hx:.3f} {hy:.3f} {HOME_Z}">
       <freejoint name="drone_free"/>
       <inertial pos="0 0 0" mass="{DRONE_MASS}" diaginertia="0.0060 0.0060 0.0105"/>
-      <geom name="d_body" type="box" size="0.07 0.07 0.025" rgba="0.15 0.16 0.20 1"/>
-      <geom name="d_front" type="box" pos="0.07 0 0.01" size="0.02 0.03 0.015" rgba="0.95 0.45 0.10 1" contype="0" conaffinity="0"/>
-      <geom name="d_arm1" type="capsule" fromto="0 0 0 0.16 0.16 0" size="0.008" rgba="0.25 0.27 0.32 1" contype="0" conaffinity="0"/>
-      <geom name="d_arm2" type="capsule" fromto="0 0 0 -0.16 0.16 0" size="0.008" rgba="0.25 0.27 0.32 1" contype="0" conaffinity="0"/>
-      <geom name="d_arm3" type="capsule" fromto="0 0 0 -0.16 -0.16 0" size="0.008" rgba="0.25 0.27 0.32 1" contype="0" conaffinity="0"/>
-      <geom name="d_arm4" type="capsule" fromto="0 0 0 0.16 -0.16 0" size="0.008" rgba="0.25 0.27 0.32 1" contype="0" conaffinity="0"/>
-      <geom name="d_rotor1" type="cylinder" pos="0.16 0.16 0.015" size="0.085 0.004" rgba="0.95 0.45 0.10 0.55" contype="0" conaffinity="0"/>
-      <geom name="d_rotor2" type="cylinder" pos="-0.16 0.16 0.015" size="0.085 0.004" rgba="0.35 0.65 0.95 0.55" contype="0" conaffinity="0"/>
-      <geom name="d_rotor3" type="cylinder" pos="-0.16 -0.16 0.015" size="0.085 0.004" rgba="0.35 0.65 0.95 0.55" contype="0" conaffinity="0"/>
-      <geom name="d_rotor4" type="cylinder" pos="0.16 -0.16 0.015" size="0.085 0.004" rgba="0.95 0.45 0.10 0.55" contype="0" conaffinity="0"/>
-      <geom name="d_foot1" type="sphere" pos="0.12 0.12 -0.045" size="0.012" rgba="0.1 0.1 0.1 1"/>
-      <geom name="d_foot2" type="sphere" pos="-0.12 0.12 -0.045" size="0.012" rgba="0.1 0.1 0.1 1"/>
-      <geom name="d_foot3" type="sphere" pos="-0.12 -0.12 -0.045" size="0.012" rgba="0.1 0.1 0.1 1"/>
-      <geom name="d_foot4" type="sphere" pos="0.12 -0.12 -0.045" size="0.012" rgba="0.1 0.1 0.1 1"/>
+      {_drone_xml()}
     </body>
   </worldbody>
 </mujoco>"""

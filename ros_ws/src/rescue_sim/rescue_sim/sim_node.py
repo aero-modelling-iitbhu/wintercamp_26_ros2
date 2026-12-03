@@ -26,6 +26,7 @@ from rescue_core.runner import DT, Session
 from rescue_core.scenarios import Practice, Task2aAltitude, Task2bFull
 from rescue_core.results import ROOT, write_result
 from rescue_core.scoring import metrics_task2a, metrics_task2b
+from rescue_core.visuals import DroneVisuals
 
 
 def make_scenario(task):
@@ -80,13 +81,17 @@ class SimNode(Node):
         never stop the simulator.  The window has its own copy of the scene, so Restart does not reopen it."""
         self._vmodel = self.ses.sim.model
         self._vdata = mujoco.MjData(self._vmodel)
+        self._visuals = DroneVisuals(self._vmodel)                  # spinning rotors, the package
+        hx, hy = self.ses.state["home_xy"]
+        # a fixed camera close enough to see the drone; 2b needs a wider view for the sideways flight
+        look, dist = ((hx, hy, 1.15), 3.2) if self.task == "2a" else ((hx - 0.5, hy - 0.5, 1.3), 5.2)
 
         def opener():
             try:
                 import mujoco.viewer as mjviewer
                 v = mjviewer.launch_passive(self._vmodel, self._vdata)
-                v.cam.azimuth, v.cam.elevation, v.cam.distance = 60, -28, 9.0
-                v.cam.lookat[:] = (0, 0, 1.0)
+                v.cam.azimuth, v.cam.elevation, v.cam.distance = 60, -18, dist
+                v.cam.lookat[:] = look
                 self.viewer = v
                 self.get_logger().info("3-D window is open")
             except Exception as e:                               # no display / no GL
@@ -108,6 +113,7 @@ class SimNode(Node):
             return
         with v.lock():
             self._vdata.qpos[:] = self.ses.sim.data.qpos
+            self._visuals.update(self._vmodel, self.ses.sim, DT)
             mujoco.mj_forward(self._vmodel, self._vdata)
         v.sync()
 

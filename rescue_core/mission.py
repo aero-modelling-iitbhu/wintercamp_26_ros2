@@ -71,7 +71,9 @@ class MissionAPI:
             try:
                 import mujoco.viewer
                 self._viewer = mujoco.viewer.launch_passive(self.sim.model, self.sim.data)
-                self._viewer.cam.azimuth, self._viewer.cam.elevation, self._viewer.cam.distance = 60, -35, 12
+                self._viewer.cam.azimuth, self._viewer.cam.elevation, self._viewer.cam.distance = 60, -38, 10
+                from .visuals import DroneVisuals
+                self._visuals = DroneVisuals(self.sim.model)
             except Exception as e:
                 print(f"(could not open the 3-D viewer: {e})")
 
@@ -154,6 +156,7 @@ class MissionAPI:
                 self._hold[cell] = 0.0
         if self._viewer is not None:
             if self._viewer.is_running():
+                self._visuals.update(self.sim.model, self.sim, DT)
                 self._viewer.sync()
                 _time.sleep(DT)
             else:
