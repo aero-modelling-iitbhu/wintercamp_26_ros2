@@ -36,20 +36,26 @@ def feedback_2b(m: dict) -> list[str]:
     if m["crashed"]:
         out.append(f"Crashed ({m['crash_reason']}). Check which axis oscillated: lower its P or raise its D.")
     elif not m["took_off"]:
-        out.append("The drone never finished its takeoff climb.")
+        out.append("The drone never finished its takeoff climb (it must reach 1.8 m). Tune the Z sliders: "
+                   "enough Kp to lift, and Ki to close the gap.")
     else:
         if not m["bronze"]:
             out.append(f"Bronze not yet: longest time inside +-0.2 m was {m['longest_in_band_0.2']:.1f} s (need 20 s).")
+            for ax in "xyz":
+                off = m.get(f"hold_error_{ax}", 0.0)
+                if off > 0.08:
+                    out.append(f"{ax.upper()} was on average {off*100:.0f} cm off while it should be still. "
+                               f"Steady offset: more {ax.upper()} Ki. Swinging: more {ax.upper()} Kd.")
         else:
             out.append("BRONZE: steady hover held. You can start Task 3 (bonus).")
         if m.get("silver"):
             out.append("SILVER: it recovered from the gust.")
-        elif "recovered_0.3_within_5s" in m:
+        elif "recovered_0.3_within_5s" in m and m["bronze"]:
             out.append("Silver not yet: after the gust it should be back within 0.3 m in 5 s "
                        f"(peak offset {m['gust_max_dev']:.2f} m). A stronger I and D help.")
         if m.get("gold"):
             out.append("GOLD: both gusts barely moved it, and it settled tightly again.")
         elif "final_hold_dev" in m and m.get("silver"):
-            out.append(f"Gold not yet: gust push-away {max(m['gust_max_dev'], m['gust2_max_dev']):.2f} m (need <= 0.80), "
+            out.append(f"Gold not yet: gust push-away {max(m['gust_max_dev'], m['gust2_max_dev']):.2f} m (need <= 0.85), "
                        f"hover 5 s after the 2nd gust within {m['final_hold_dev']:.2f} m (need <= 0.15).")
     return out

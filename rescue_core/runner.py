@@ -19,7 +19,6 @@ from .grid import cell_to_xy
 
 DT = 0.02
 OUT_LIMIT = 400.0
-TAKEOFF_DONE_Z = 1.8
 
 
 @dataclass
@@ -75,7 +74,7 @@ class Session:
 
     def student_axes_active(self):
         active = set(self.scenario.student_axes)
-        if "x" in active and self.state["t_takeoff"] is None:
+        if self.state["t_takeoff"] is None:
             active -= {"x", "y"}                      # climb with the helper first
         return active
 
@@ -83,7 +82,7 @@ class Session:
         """Returns (measurement, target, student_axes_active)."""
         t, st = self.t, self.state
         self._m = self.sim.measure()
-        if st["t_takeoff"] is None and self._m.z >= TAKEOFF_DONE_Z:
+        if st["t_takeoff"] is None and self._m.z >= self.scenario.takeoff_done_z:
             st["t_takeoff"] = t
             self.log.t_takeoff = t
         self._tgt = self.scenario.target(t, st)
@@ -101,6 +100,7 @@ class Session:
         for ax, i in (("x", 0), ("y", 1), ("z", 2)):
             if ax in active:
                 out[ax] = _clip(student_out.get(ax, 0.0))
+                getattr(self.assist, ax).prev_meas = None      # no D kick if the helper takes over again
             else:
                 out[ax] = getattr(self.assist, ax).update(tgt[i], meas[i], DT)
         sim.set_command(pitch=1500 + out["x"], roll=1500 + out["y"], throttle=HOVER + out["z"])

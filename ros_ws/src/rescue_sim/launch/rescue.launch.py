@@ -12,7 +12,7 @@ from launch_ros.actions import Node
 def generate_launch_description():
     task = LaunchConfiguration("task")
     return LaunchDescription([
-        DeclareLaunchArgument("task", default_value="2a", description="2a | 2b1 | 2b2 | 2b3"),
+        DeclareLaunchArgument("task", default_value="2a", description="2a | 2b"),
         DeclareLaunchArgument("controller_file", default_value=os.path.join(
             ROOT, "tasks", "task2", "pid_controller.py")),
         DeclareLaunchArgument("viewer", default_value="true"),

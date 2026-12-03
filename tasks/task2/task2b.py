@@ -1,20 +1,19 @@
 #!/usr/bin/env python3
 """
-TASK 2b - X AND Y PID                   Aeromodelling Club IIT BHU
+TASK 2b - X, Y AND Z PID                   Aeromodelling Club IIT BHU
 
-Now tune the sideways controllers.  Reuse your PIDController from Task 2a - but each
-axis needs its OWN gains (x and y do NOT behave like altitude).
-The altitude is held for you by the provided helper.
+Now tune all three axes with the provided controller.  Each axis needs its OWN gains
+(x and y do NOT behave like altitude).
 
 STAGES
-    stage 1:  tune X only         (Y is held by the helper)
-    stage 2:  tune X and Y together (tilting costs lift and the sensor is noisy)
+    stage 1:  tune X only         (Y and Z are held by the helper)
+    stage 2:  tune X, Y and Z together (tilting costs lift and the sensor is noisy)
     stage 3:  two wind gusts while holding the point
 
 PASS LEVELS (stage 3)
     BRONZE  hold the point within 0.2 m for 20 s              <- needed for Task 3 (bonus)
     SILVER  after a gust, be back within 0.3 m in 5 s
-    GOLD    never pushed more than 0.8 m by a gust, and within 0.15 m again 5 s after the second one
+    GOLD    never pushed more than 0.85 m by a gust, and within 0.15 m again 5 s after the second one
 
     python3 task2b.py --stage 1       # edit gains_2b.json between runs
 
@@ -54,7 +53,7 @@ def main():
         print(f"{ax}:  Kp={c.kp}  Ki={c.ki}  Kd={c.kd}")
     log = run_scenario(sc, controllers)
     m = metrics_task2b(log, sc)
-    save_plot(log, os.path.join(HERE, "task2b_plot.png"), f"Task 2b - stage {args.stage}", ("x", "y"))
+    save_plot(log, os.path.join(HERE, "task2b_plot.png"), f"Task 2b - stage {args.stage}", ("x", "y", "z"))
     print()
     for line in feedback_2b(m):
         print("  ->", line)
@@ -63,7 +62,7 @@ def main():
                             files={"pid_controller.py": args.controller})
         print(f"  RESULT FILE written: {path}\n  Send it to the mentors together with your screen recording.")
     if m.get("bronze") and args.stage == 3:
-        json.dump(g, open(os.path.join(HERE, "..", "task3", "saved_gains.json"), "w"), indent=2)
+        json.dump({ax: g[ax] for ax in ("x", "y")}, open(os.path.join(HERE, "..", "task3", "saved_gains.json"), "w"), indent=2)
         print("\n  Bronze reached - your gains were saved for Task 3.")
     print("\n  plot saved: task2b_plot.png")
 

@@ -15,11 +15,11 @@ Then, in every terminal you use: `source env.sh` (from the repo folder).
 |---|---|---|
 | 1 Find the survivors (OpenCV) | `tasks/task1/task1.py` | `cd tasks/task1 && python3 check_task1.py` |
 | 2a Altitude PID (tune only) | provided `tasks/task2/pid_controller.py` | `cd tasks/task2 && python3 task2a.py --stage 1` |
-| 2b X and Y PID (tune only) | same provided controller | `python3 task2b.py --stage 1` |
+| 2b X, Y and Z PID (tune only) | same provided controller | `python3 task2b.py --stage 1` |
 | 3 (bonus) Rescue run | `tasks/task3/` | `cd tasks/task3 && python3 task3.py --level 1` |
 
 Live tuning with sliders and plots (ROS 2). Open three terminals; in each run `source ~/wintercamp_26_ros2/env.sh` first (use your clone's path).
-The PID controller is provided; students only tune it. Use (replace `2a` with `2b1`, `2b2` or `2b3`):
+The PID controller is provided; students only tune it. Use (replace `2a` with `2b` for Task 2b):
 
     ros2 run rescue_sim sim_node --ros-args -p task:=2a -p viewer:=true     # terminal 1: simulator + 3-D window
     ros2 run rescue_sim controller_node --ros-args -p task:=2a              # terminal 2: runs the PID controller
@@ -29,7 +29,9 @@ Press **Practice (fixed target)**, move the sliders, watch; **Restart** puts the
 Practice mode starts on the ground and is the textbook drone (no lag, delay, drag or battery sag): P alone keeps swinging, each bit of D damps
 it a little more, and the target never moves. **TEST run** is the real challenge (lag, noise, sag, package
 drop / gusts) and writes the result file. Gains from practice may need a little adjusting there.
-Tasks: 2a altitude | 2b1 X only | 2b2 X and Y | 2b3 two wind gusts (a bronze run saves your gains for Task 3).
+Tasks: `2a` altitude | `2b` position hold with two wind gusts (a bronze test run saves your gains for Task 3).
+In `2b` there are separate sliders for X, Y and Z and one graph of the error (target - position) of all three. In 2b
+practice the helper holds any axis whose Kp is still 0, so students can tune one axis at a time.
 One-command alternative: `ros2 launch rescue_sim rescue.launch.py task:=2a`.
 
 Grid convention (everywhere): columns A-L left to right, rows 1-12 top to bottom, e.g. `E4`.
@@ -67,7 +69,8 @@ Sliders and gains files use tuning units: the controller gets ki = 0.4 x slider 
 are gentle to tune (`GAIN_SCALE` in `rescue_core/control.py`).
 Constant disturbances (weak motors in 2a, a side breeze in 2b) leave an offset that P and D cannot remove: I is needed.
 Closing the 3-D window or the tuner window ends all three programs.
-Reference gains (slider units): 2a Kp 300 / Ki 100 / Kd 900 (overshoot ~5%); 2b Kp 400 / Ki 50 / Kd 1000 (gold).
+Reference gains (slider units): 2a Kp 300 / Ki 100 / Kd 900 (overshoot ~5%); 2b x and y Kp 400 / Ki 50 / Kd 1000,
+z Kp 300 / Ki 100 / Kd 900.
 
 ## Task 3 (bonus)
 Unlocked by BRONZE in Task 2b (it saves `tasks/task3/saved_gains.json`). Students edit `tasks/task3/mission.py`

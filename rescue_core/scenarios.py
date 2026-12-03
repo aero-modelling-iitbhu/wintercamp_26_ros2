@@ -26,6 +26,7 @@ class Scenario:
     student_axes: tuple = ()
     duration = 60.0
     ground_crash = True           # a fast touchdown after flying counts as a crash
+    takeoff_done_z = 1.8          # x/y are handed to the student once the drone has climbed this high
     layout_fn = staticmethod(training_layout)
 
     def target(self, t, state) -> tuple[float, float, float]:
@@ -63,9 +64,9 @@ class Task2aAltitude(Scenario):
 
 
 class Task2bFull(Scenario):
-    """Tune x and y (z uses the provided assist).  Fly to a fixed point and hold it through two gusts."""
+    """Tune x, y and z.  Fly to a fixed point and hold it through two gusts."""
     name = "task2b"
-    student_axes = ("x", "y")
+    student_axes = ("x", "y", "z")
     duration = 90.0
     stage = 3
     TAKEOFF_Z = 2.0
@@ -78,12 +79,12 @@ class Task2bFull(Scenario):
     GUST2_N = (-1.5, 1.4)
 
     def config_overrides(self) -> dict:
-        return dict(breeze_x_n=BREEZE[0], breeze_y_n=BREEZE[1])
+        return dict(thrust_scale=WEAK_MOTORS, breeze_x_n=BREEZE[0], breeze_y_n=BREEZE[1])
 
     def __init__(self, stage: int = 3):
-        """stage 1: tune X only (Y helped).  stage 2: tune X and Y.  stage 3: + two wind gusts."""
+        """stage 1: tune X only (Y and Z helped).  stage 2: tune X, Y and Z.  stage 3: + two wind gusts."""
         self.stage = stage
-        self.student_axes = ("x",) if stage == 1 else ("x", "y")
+        self.student_axes = ("x",) if stage == 1 else ("x", "y", "z")
         if stage < 3:
             self.duration = 60.0
             self.GUST_T = self.GUST2_T = 1e6            # no disturbances yet
@@ -125,12 +126,14 @@ class Practice(Scenario):
 
     def __init__(self, task: str = "2a"):
         self.task = task
-        self.student_axes = ("z",) if task == "2a" else (("x",) if task == "2b1" else ("x", "y"))
+        self.student_axes = ("z",) if task == "2a" else ("x", "y", "z")
+        if task != "2a":
+            self.takeoff_done_z = 0.5               # do not block x/y while z is still badly tuned
         # the fixed target: x, y relative to the home pad, z in metres
         if task == "2a":
             self.goal = (0.0, 0.0, 1.5)
         else:
-            self.goal = (-0.8, 0.0 if task == "2b1" else -0.8, self.TAKEOFF_Z)
+            self.goal = (-0.8, -0.8, self.TAKEOFF_Z)
 
     def target(self, t, state):
         hx, hy = state["home_xy"]
@@ -140,8 +143,9 @@ class Practice(Scenario):
 
     def config_overrides(self) -> dict:
         # drag cancels the small destabilising effect of the 50 Hz control loop
-        extra = dict(thrust_scale=WEAK_MOTORS) if self.task == "2a" else \
-            dict(breeze_x_n=BREEZE[0], breeze_y_n=BREEZE[1])
+        extra = dict(thrust_scale=WEAK_MOTORS)
+        if self.task != "2a":
+            extra.update(breeze_x_n=BREEZE[0], breeze_y_n=BREEZE[1])
         return dict(**extra, motor_lag_s=0.0, latency_s=0.0, noise_xy_m=0.001, noise_z_m=0.001, sag_total=0.0,
                     drag=PRACTICE_DRAG, ideal_attitude=True, battery_hover_rate=0.0, battery_speed_rate=0.0)
 

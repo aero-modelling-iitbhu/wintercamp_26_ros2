@@ -6,7 +6,7 @@ TASK 3 (BONUS) - run your mission.            Aeromodelling Club IIT BHU
     python3 task3.py --level 5          # battery limit
     python3 task3.py --level 2 --viewer # watch it live in the 3-D window
 
-You need bronze in Task 2b first: reach it with  python3 ../task2/task2b.py --stage 3
+You need bronze in Task 2b first: reach it with a TEST run in the tuner (task:=2b)
 (that saves your x/y gains here as saved_gains.json).
 
 After each run: a checklist of what your mission achieved, task3_path.png (your flight drawn on
@@ -48,7 +48,7 @@ def main():
 
     if not os.path.exists(args.gains):
         sys.exit("\n  Task 3 is a bonus for students who reached BRONZE in Task 2b.\n"
-                 "  Run  python3 ../task2/task2b.py --stage 3  until it says BRONZE - it then saves your gains here.\n")
+                 "  Do TEST runs in the Task 2b tuner until it says BRONZE - it then saves your gains here.\n")
     gains = json.load(open(args.gains))
     cls = load_class(args.controller)
     controllers = {ax: make_controller(cls, gains[ax], 3) for ax in ("x", "y")}

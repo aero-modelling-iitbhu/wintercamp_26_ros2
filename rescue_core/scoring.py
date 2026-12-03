@@ -70,7 +70,7 @@ def metrics_task2a(log, scenario) -> dict:
 
 
 # ---------------------------------------------------------------- Task 2b
-GOLD_PEAK = 0.80     # m: largest push-away allowed in either gust
+GOLD_PEAK = 0.85     # m: largest push-away allowed in either gust
 GOLD_TAIL = 0.15     # m: how tight the hover must be 5 s after the second gust
 
 def _longest_run(mask, dt):
@@ -94,6 +94,10 @@ def metrics_task2b(log, scenario) -> dict:
     hold = (t >= t0) & (t < t0 + scenario.HOLD_END)
     m["longest_in_band_0.2"] = _longest_run(err[hold] <= 0.2, 0.02)
     m["bronze"] = m["longest_in_band_0.2"] >= 20.0 and bool(t[-1] >= scenario.duration - 0.1)
+    late = (t >= t0 + 20.0) & (t < t0 + scenario.HOLD_END)       # per axis, once it should be still
+    if late.any():
+        off = np.abs(a["true"] - a["target"])[late].mean(axis=0)
+        m["hold_error_x"], m["hold_error_y"], m["hold_error_z"] = (float(v) for v in off)
     if scenario.stage < 3:
         m["silver"] = m["gold"] = False
         return m

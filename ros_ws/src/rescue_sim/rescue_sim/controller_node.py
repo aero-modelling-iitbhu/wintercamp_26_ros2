@@ -25,7 +25,7 @@ class ControllerNode(Node):
         super().__init__("controller_node")
         self.declare_parameter("controller_file", DEFAULT_CONTROLLER)
         self.declare_parameter("task", "2a")
-        self.declare_parameter("axes", "")                  # normally left empty: "z" for 2a, "xy" for 2b
+        self.declare_parameter("axes", "")                  # normally left empty: "z" for 2a, "xyz" for 2b
         path = self.get_parameter("controller_file").value or DEFAULT_CONTROLLER
         if not os.path.exists(path):
             raise RuntimeError(f"controller_file not found: {path!r} - pass controller_file:=/path/to/pid_controller.py")
@@ -33,7 +33,7 @@ class ControllerNode(Node):
         axes = self.get_parameter("axes").value
         if not axes:
             task = self.get_parameter("task").value
-            axes = "z" if task == "2a" else ("x" if task == "2b1" else "xy")
+            axes = "z" if task == "2a" else "xyz"
         self.axes = list(axes)
         self.ctrl = {ax: cls() for ax in self.axes}
         self.stage = {ax: 1 for ax in self.axes}

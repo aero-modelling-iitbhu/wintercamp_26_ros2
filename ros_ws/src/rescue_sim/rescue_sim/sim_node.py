@@ -6,7 +6,7 @@ Topics:  publishes  /drone/state (rescue_msgs/DroneState)   50 Hz
                     /sim/event (std_msgs/String): "reset" | "payload"
                     /sim/event (std_msgs/String): "practice" | "test" | "start" | "reset" | "payload"
 Modes:  "practice" (default): fixed target, no surprises, no result file.   "test": the scripted run.
-Parameters: task  ("2a" | "2b1" | "2b2" | "2b3"),  viewer (bool),  results_dir (str),
+Parameters: task  ("2a" | "2b"),  viewer (bool),  results_dir (str),
             autostart (bool, default false: the run waits for the tuner's Start button)
 """
 import json
@@ -32,8 +32,8 @@ from rescue_core.visuals import DroneVisuals
 def make_scenario(task):
     if task == "2a":
         return Task2aAltitude()
-    if task in ("2b1", "2b2", "2b3"):
-        return Task2bFull(stage=int(task[-1]))
+    if task == "2b":
+        return Task2bFull(stage=3)
     raise ValueError(f"unknown task {task!r}")
 
 
@@ -57,6 +57,7 @@ class SimNode(Node):
         self.create_subscription(PIDGains, "/pid/gains", self.on_gains, 10)
         self.gains = {}                                       # latest effective gains per axis (what the controller used)
         self.latest = {"x": 0.0, "y": 0.0, "z": 0.0}
+        self.kp = {}                                          # latest Kp slider per axis
         self.viewer = None
         self.mode = self.get_parameter("mode").value
         self.started = bool(self.get_parameter("autostart").value)
@@ -122,6 +123,7 @@ class SimNode(Node):
         self.latest = {"x": msg.pitch - 1500.0, "y": msg.roll - 1500.0, "z": msg.throttle - 1500.0}
 
     def on_gains(self, g):
+        self.kp[g.axis] = float(g.kp)
         self.gains[g.axis] = {"kp": float(g.kp),
                               "ki": float(g.ki) if g.stage >= 3 else 0.0,
                               "kd": float(g.kd) if g.stage >= 2 else 0.0}
@@ -180,6 +182,8 @@ class SimNode(Node):
             self.pub.publish(self.end_state)                 # keep talking, or the tuner thinks we vanished
             self._show()
             return
+        if self.mode == "practice" and self.task == "2b":     # the helper holds every axis whose Kp is still 0
+            ses.scenario.student_axes = tuple(ax for ax in "xyz" if self.kp.get(ax, 0.0) > 0)
         m, tgt, active = ses.observe()
         if not self.started:
             w = DroneState()
@@ -219,23 +223,21 @@ class SimNode(Node):
             name_task = "2b"
         for line in msgs:
             self.get_logger().info("-> " + line)
-        graded = self.task in ("2a", "2b3")                   # live practice stages don't write a result file
-        if graded:
-            files = {}
-            cf = self.get_parameter("controller_file").value
-            if cf:
-                files["pid_controller.py"] = cf
-            res["live_run"] = True                            # gains came from the live tuner sliders
-            res["gains"] = {ax: self.gains[ax] for ax in ("z",) if ax in self.gains} if self.task == "2a" else \
-                           {ax: self.gains[ax] for ax in ("x", "y") if ax in self.gains}
-            path = write_result(name_task, res, name=self.get_parameter("student_name").value or None,
-                                files=files, out_dir=self.results_dir or None)
-            self.get_logger().info(f"RESULT FILE written: {path}  (send it with your screen recording)")
-            if self.task == "2b3" and m.get("bronze") and {"x", "y"} <= set(self.gains):
-                gp = os.path.join(ROOT, "tasks", "task3", "saved_gains.json")
-                with open(gp, "w") as f:
-                    json.dump({ax: self.gains[ax] for ax in ("x", "y")}, f, indent=2)
-                self.get_logger().info("BRONZE! Your x/y gains are saved for Task 3.")
+        files = {}
+        cf = self.get_parameter("controller_file").value
+        if cf:
+            files["pid_controller.py"] = cf
+        res["live_run"] = True                                # gains came from the live tuner sliders
+        axes = ("z",) if self.task == "2a" else ("x", "y", "z")
+        res["gains"] = {ax: self.gains[ax] for ax in axes if ax in self.gains}
+        path = write_result(name_task, res, name=self.get_parameter("student_name").value or None,
+                            files=files, out_dir=self.results_dir or None)
+        self.get_logger().info(f"RESULT FILE written: {path}  (send it with your screen recording)")
+        if self.task == "2b" and m.get("bronze") and {"x", "y"} <= set(self.gains):
+            gp = os.path.join(ROOT, "tasks", "task3", "saved_gains.json")
+            with open(gp, "w") as f:
+                json.dump({ax: self.gains[ax] for ax in ("x", "y")}, f, indent=2)
+            self.get_logger().info("BRONZE! Your x/y gains are saved for Task 3.")
         self.say("Run finished" + (" (crashed)" if ses.sim.crashed else "") + ". Press Practice or Restart.")
         self._set_end_state("crashed" if ses.sim.crashed else "finished")
 
