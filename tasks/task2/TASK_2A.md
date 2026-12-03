@@ -72,6 +72,12 @@ Press **Practice (fixed target)**. The drone starts on the ground. **Restart** b
 Practice mode removes the delay, noise and battery drain so you can see each term clearly. The motors are still weak.
 No result file is written.
 
+**The test drone is harder to fly than the practice drone:** its motors and sensor react later. Gains that are very
+large may look fine in practice and wobble in the test.
+
+On the graph the line is drawn from left to right and the whole flight stays visible until you start a new one. When the
+line reaches the right edge, the time axis gets wider.
+
 Before each change, say what you **expect** to happen. Change one slider at a time.
 
 | Stage | Do this | Watch for |
@@ -128,7 +134,8 @@ with `->` that tell you in plain words what went wrong and what to try, for exam
 that it stayed off target (that is the job of I), or that it recovered too slowly from the package.
 It also tells you where your result file was saved.
 
-Practice mode does not give these end-of-run hints, so use the graph there, then do a test run to get them.
+**During practice** you also get hints there: leave the sliders still for about 10 seconds and a line starting with
+`hint` describes what the drone is doing. It asks you a question; finding the answer is your job.
 
 After each test run: read the hints, change **one** slider, and run again.
 
@@ -136,10 +143,19 @@ After each test run: read the hints, change **one** slider, and run again.
 | Measurement | Meaning | Target |
 |---|---|---|
 | Crash | | none |
-| Overshoot | how far it shoots above 1.5 m on take-off | under 20 % |
-| Settling time | when it stays within 10 cm of 1.5 m | within 8 s |
-| Steady error | average gap just before the package | under 3 cm |
-| Package recovery | time to get back within 10 cm | within 15 s |
+| Overshoot | how far it shoots above 1.5 m on take-off | under 12 % |
+| Settling time | when it stays within 10 cm of 1.5 m | within 6 s |
+| Steady error | average gap just before the package | under 2 cm |
+| Package recovery | time to get back within 10 cm | within 10 s |
+
+## How you are scored
+Mentors score this task on two things:
+1. **How close your Kp, Ki and Kd are to the required values.** The mentors know the gains that fly this drone best;
+   you have to find them.
+2. **How long you took to tune.** The clock starts when you first press **Practice** and runs while the simulator is
+   open, until you press **TEST run** for the result you submit. Closing and reopening the programs does not reset it.
+
+So tune with a plan: change one slider at a time and read the hints. A later test run replaces your result file.
 
 ## What to submit
 1. `result_2a_<your name>.json`

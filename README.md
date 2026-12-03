@@ -47,8 +47,8 @@ Run `python3 set_name.py` once. A finished graded run writes a result file with 
 `results/` (`result_1_<name>.json`, `result_2a_<name>.json`, `result_2b_<name>.json`).
 Students send you: the result file(s), their code for Tasks 1 and 3 (`task1.py`, `mission.py` + `saved_gains.json`), and a screen
 recording. Task 2 is tuning only, so no code is needed there.
-**There is no automatic scoring**: result files hold measurements only (found/missed survivors, overshoot,
-settling time, steady-state error, bronze/silver/gold criteria met). Mentors grade by hand.
+Result files hold measurements (found/missed survivors, overshoot, settling time, steady-state error,
+bronze/silver/gold criteria met, and for Task 2 the gains and tuning time). Tasks 1 and 3 are graded by hand.
 
 ## Mentors
     python3 mentor/make_task1_assets.py --hidden        # practice images + hidden image (mentor/private/, keep private)
@@ -69,8 +69,10 @@ Sliders and gains files use tuning units: the controller gets ki = 0.4 x slider 
 are gentle to tune (`GAIN_SCALE` in `rescue_core/control.py`).
 Constant disturbances (weak motors in 2a, a side breeze in 2b) leave an offset that P and D cannot remove: I is needed.
 Closing the 3-D window or the tuner window ends all three programs.
-Reference gains (slider units): 2a Kp 300 / Ki 100 / Kd 900 (overshoot ~5%); 2b x and y Kp 400 / Ki 50 / Kd 1000,
-z Kp 300 / Ki 100 / Kd 900.
+TEST runs use more motor lag and sensor delay than practice (`TEST_DELAY` in `rescue_core/scenarios.py`).
+
+Task 2 score (mentors): result files record the final gains and the time spent tuning. A script in the private
+`mentor/` folder scores them against the required gains, which are deliberately not in this repository.
 
 ## Task 3 (bonus)
 Unlocked by BRONZE in Task 2b (it saves `tasks/task3/saved_gains.json`). Students edit `tasks/task3/mission.py`

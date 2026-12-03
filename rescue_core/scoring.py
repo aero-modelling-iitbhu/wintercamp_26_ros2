@@ -70,7 +70,11 @@ def metrics_task2a(log, scenario) -> dict:
 
 
 # ---------------------------------------------------------------- Task 2b
-GOLD_PEAK = 0.85     # m: largest push-away allowed in either gust
+BRONZE_BAND = 0.15   # m: how close the hover must stay
+BRONZE_TIME = 20.0   # s: ... for this long without a break
+SILVER_BAND = 0.20   # m: back this close ...
+SILVER_TIME = 4.0    # s: ... this soon after the first gust ends
+GOLD_PEAK = 0.80     # m: largest push-away allowed in either gust
 GOLD_TAIL = 0.15     # m: how tight the hover must be 5 s after the second gust
 
 def _longest_run(mask, dt):
@@ -92,8 +96,8 @@ def metrics_task2b(log, scenario) -> dict:
     t0 = log.t_takeoff
     err = np.linalg.norm(a["true"] - a["target"], axis=1)         # 3-D position error
     hold = (t >= t0) & (t < t0 + scenario.HOLD_END)
-    m["longest_in_band_0.2"] = _longest_run(err[hold] <= 0.2, 0.02)
-    m["bronze"] = m["longest_in_band_0.2"] >= 20.0 and bool(t[-1] >= scenario.duration - 0.1)
+    m["longest_in_band"] = _longest_run(err[hold] <= BRONZE_BAND, 0.02)
+    m["bronze"] = m["longest_in_band"] >= BRONZE_TIME and bool(t[-1] >= scenario.duration - 0.1)
     late = (t >= t0 + 20.0) & (t < t0 + scenario.HOLD_END)       # per axis, once it should be still
     if late.any():
         off = np.abs(a["true"] - a["target"])[late].mean(axis=0)
@@ -105,12 +109,12 @@ def metrics_task2b(log, scenario) -> dict:
     def gust(start):
         g0, g_end = t0 + start, t0 + start + scenario.GUST_LEN
         during = (t >= g0) & (t <= g_end + 5.0)
-        after = (t >= g_end) & (t <= g_end + 5.0)
+        after = (t >= g_end) & (t <= g_end + SILVER_TIME)
         peak = float(err[during].max()) if after.any() else 9.9
         return peak, after
     m["gust_max_dev"], after1 = gust(scenario.GUST_T)
-    m["recovered_0.3_within_5s"] = bool(after1.any() and (err[after1] <= 0.3).any())
-    m["silver"] = m["bronze"] and m["recovered_0.3_within_5s"] and full
+    m["recovered_after_gust"] = bool(after1.any() and (err[after1] <= SILVER_BAND).any())
+    m["silver"] = m["bronze"] and m["recovered_after_gust"] and full
     # gold: both gusts kept small, and back to a tight hover within 5 s of the second one
     m["gust2_max_dev"], after2 = gust(scenario.GUST2_T)
     tail = t >= t0 + scenario.GUST2_T + scenario.GUST_LEN + 5.0

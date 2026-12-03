@@ -6,6 +6,18 @@
 Your rescue drone must take off, fly to a fixed point at **2 m** height and **hold it** while a side breeze pushes on it
 and two strong **wind gusts** hit it. Now you control all three directions: **X**, **Y** and **Z** (height).
 
+## The two wind gusts
+During the **test run** the wind hits your drone **twice**:
+
+| Gust | When (after take-off) | Pushes towards | Lasts |
+|---|---|---|---|
+| **Gust 1** | about 40 s | +X and -Y | 4 s |
+| **Gust 2** | about 62 s | -X and +Y (roughly the opposite way) | 4 s |
+
+On the graph the X and Y lines jump away from zero and come back. When a gust stops you may see a smaller jump the
+other way, because the I term was still pushing against the wind. Practice mode has **no gusts**: only the steady
+breeze.
+
 ## What you will learn
 By the end you should be able to explain, in your own words:
 1. why each axis needs its **own** P, I and D gains,
@@ -56,7 +68,10 @@ The graph shows **error = target - position** against time, with one line each f
 | a line on the dashed **zero** line | that axis is exactly on target |
 | a line above or below zero and staying there | a steady offset |
 | a line crossing zero again and again | that axis is swinging |
-| the green band | within 0.2 m, which you need for bronze |
+| the green band | within 0.15 m, which you need for bronze |
+
+The line is drawn from left to right and the whole flight stays visible until you start a new one. When the line reaches
+the right edge, the time axis gets wider.
 
 For Z, a **positive** error means the drone is **below** the target.
 
@@ -64,6 +79,9 @@ For Z, a **positive** error means the drone is **below** the target.
 Press **Practice (fixed target)**. The drone starts on the ground. **Restart** begins the flight again.
 Practice mode removes the delay and battery drain so you can see each term clearly. The weak motors and the side
 breeze are still there. No result file is written.
+
+**The test drone is harder to fly than the practice drone:** its motors and sensor react later. Gains that are very
+large may look fine in practice and wobble or crash in the test.
 
 **The helper:** in practice, any axis whose **Kp is 0** is flown by a helper, and the tuner says
 `helper is holding: ...`. As soon as you raise Kp on that axis, it is yours. So you can tune one axis at a time.
@@ -112,18 +130,31 @@ When it ends, a result file `result_2b_<your name>.json` is written in the proje
 ## Hints: watch the first terminal
 **You get your hints in terminal 1** (the one running `sim_node`). When a **test run** finishes, it prints lines starting
 with `->` that tell you which level you reached, which axis is still off, and what to try.
-It also tells you where your result file was saved. Practice mode does not give these hints, so use the graph there.
+It also tells you where your result file was saved.
+
+**During practice** you also get hints there: leave the sliders still for about 10 seconds and lines starting with
+`hint` describe what each axis is doing. They ask you a question; finding the answer is your job.
 
 After each test run: read the hints, change **one** slider, and run again.
 
 ## Levels to reach
 | Level | You must |
 |---|---|
-| **Bronze** | stay within 0.2 m of the point for 20 s in a row during the hold, and finish without crashing |
-| **Silver** | bronze, and be back within 0.3 m within 5 s after gust 1 |
-| **Gold** | silver, never pushed more than 0.85 m by either gust, and within 0.15 m again from 5 s after gust 2 |
+| **Bronze** | stay within 0.15 m of the point for 20 s in a row during the hold, and finish without crashing |
+| **Silver** | bronze, and be back within 0.2 m within 4 s after gust 1 |
+| **Gold** | silver, never pushed more than 0.80 m by either gust, and within 0.15 m again from 5 s after gust 2 |
 
 **Bronze unlocks the bonus Task 3.** Your X and Y gains are then saved automatically.
+
+## How you are scored
+Mentors score this task on two things:
+1. **How close your gains are to the required values.** The mentors know the gains that fly this drone best; you have to
+   find them. All nine count.
+2. **How long you took to tune.** The clock starts when you first press **Practice** and runs while the simulator is
+   open, until you press **TEST run** for the result you submit. Closing and reopening the programs does not reset it.
+
+So tune with a plan: change one slider at a time and read the hints. Your result file records your tuning time and the
+number of practice and test runs. A later test run replaces your result file.
 
 ## What to submit
 1. `result_2b_<your name>.json`

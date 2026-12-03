@@ -16,16 +16,18 @@ import threading
 import time
 
 import mujoco
+import numpy as np
 import rclpy
 from rclpy.node import Node
 from std_msgs.msg import String
 
 from rescue_msgs.msg import DroneState, PIDGains, RCCommand
-from rescue_core.feedback import feedback_2a, feedback_2b
+from rescue_core.feedback import feedback_2a, feedback_2b, practice_hint
 from rescue_core.runner import DT, Session
 from rescue_core.scenarios import Practice, Task2aAltitude, Task2bFull
 from rescue_core.results import ROOT, write_result
 from rescue_core.scoring import metrics_task2a, metrics_task2b
+from rescue_core.tuning_clock import TuningClock
 from rescue_core.visuals import DroneVisuals
 
 
@@ -59,9 +61,13 @@ class SimNode(Node):
         self.latest = {"x": 0.0, "y": 0.0, "z": 0.0}
         self.kp = {}                                          # latest Kp slider per axis
         self.viewer = None
+        self.clock = TuningClock(self.task)                  # time spent tuning, for the result file
+        self.tuning_at_test = None
         self.mode = self.get_parameter("mode").value
         self.started = bool(self.get_parameter("autostart").value)
         self._new_session()
+        if self.started:
+            self._count_run()
         if self.get_parameter("viewer").value:
             self._open_viewer()
         self.timer = self.create_timer(DT, self.tick)
@@ -72,6 +78,8 @@ class SimNode(Node):
         self.ses = Session(Practice(self.task) if self.mode == "practice" else make_scenario(self.task))
         self.done = False
         self.package = False
+        self.hint_from = 0.0                                  # practice hints: time of the last gain change
+        self.hint_given = False
         self.end_state = None
         self.latest = {"x": 0.0, "y": 0.0, "z": 0.0}
         self.get_logger().info(f"{self.mode} run started" if self.started else
@@ -124,12 +132,37 @@ class SimNode(Node):
 
     def on_gains(self, g):
         self.kp[g.axis] = float(g.kp)
-        self.gains[g.axis] = {"kp": float(g.kp),
-                              "ki": float(g.ki) if g.stage >= 3 else 0.0,
-                              "kd": float(g.kd) if g.stage >= 2 else 0.0}
+        new = {"kp": float(g.kp),
+               "ki": float(g.ki) if g.stage >= 3 else 0.0,
+               "kd": float(g.kd) if g.stage >= 2 else 0.0}
+        if new != self.gains.get(g.axis):                     # wait for the new gains to show before hinting
+            self.hint_from, self.hint_given = self.ses.t, False
+        self.gains[g.axis] = new
+
+    def _count_run(self):
+        self.clock.run_started(self.mode)
+        if self.mode == "test":
+            self.tuning_at_test = self.clock.snapshot()       # time spent BEFORE this test run
+
+    def practice_hints(self):
+        """Terminal 1: about 10 s after the sliders stop moving, say what the drone is doing."""
+        ses = self.ses
+        if self.hint_given or ses.t - self.hint_from < 10.0 or len(ses.log.t) < 300:
+            return
+        self.hint_given = True
+        n = 300                                               # the last 6 s
+        err = np.array(ses.log.target[-n:]) - np.array(ses.log.true[-n:])
+        tuned = [ax for ax in ses.scenario.student_axes if self.kp.get(ax, 0.0) > 0]
+        if not tuned:
+            self.get_logger().info("hint: nothing is being tuned yet. Raise a Kp slider.")
+        for ax in tuned:
+            self.get_logger().info("hint  " + practice_hint(ax, err[:, "xyz".index(ax)]))
 
     def end_session(self, reason, tell_others):
         """A window was closed: stop this program (and, if it was our window, the others too)."""
+        self.clock.tick()
+        if self.clock.data["first_started"]:
+            self.clock.save()
         self.get_logger().info(f"{reason} - ending the session")
         if tell_others:
             self.pub_event.publish(String(data="shutdown"))
@@ -146,12 +179,14 @@ class SimNode(Node):
         elif msg.data == "start":
             if not self.started:
                 self.started = True
+                self._count_run()
                 self.get_logger().info("run started")
         elif msg.data in ("practice", "test", "reset"):
             if msg.data != "reset":
                 self.mode = msg.data
             self.started = True
             self._new_session()
+            self._count_run()
         elif msg.data == "payload":
             self.toggle_package()
 
@@ -175,6 +210,7 @@ class SimNode(Node):
     def tick(self):
         if self.viewer is not None and not self.viewer.is_running():
             self.end_session("the 3-D window was closed", tell_others=True)
+        self.clock.tick()
         ses = self.ses
         if ses.finished:
             if not self.done:
@@ -200,6 +236,8 @@ class SimNode(Node):
         s.status = "flying"
         self.pub.publish(s)
         ses.step(self.latest)
+        if self.mode == "practice":
+            self.practice_hints()
         self._show()
 
     def _finish(self):
@@ -230,6 +268,7 @@ class SimNode(Node):
         res["live_run"] = True                                # gains came from the live tuner sliders
         axes = ("z",) if self.task == "2a" else ("x", "y", "z")
         res["gains"] = {ax: self.gains[ax] for ax in axes if ax in self.gains}
+        res["tuning"] = self.tuning_at_test
         path = write_result(name_task, res, name=self.get_parameter("student_name").value or None,
                             files=files, out_dir=self.results_dir or None)
         self.get_logger().info(f"RESULT FILE written: {path}  (send it with your screen recording)")
@@ -256,6 +295,9 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
+        if node.clock.data["first_started"]:
+            node.clock.tick()
+            node.clock.save()
         if getattr(node, "_opener", None) is not None:       # the 3-D window's threads block a normal exit
             if node.viewer is not None:
                 node.viewer.close()

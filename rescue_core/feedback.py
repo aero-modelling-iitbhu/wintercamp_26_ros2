@@ -1,12 +1,19 @@
 """Plain-language feedback from run metrics (so tuning is never blind)."""
 from __future__ import annotations
 
+import numpy as np
+
+from .scoring import BRONZE_BAND, BRONZE_TIME, GOLD_PEAK, GOLD_TAIL, SILVER_BAND, SILVER_TIME
+
+LATE = ("Remember: the TEST drone reacts later than the practice drone. If it wobbles here but not in "
+        "practice, your gains are too aggressive.")
+
 
 def feedback_2a(m: dict, stage: int) -> list[str]:
     out = []
     if m["crashed"]:
         out.append(f"The drone crashed ({m['crash_reason']}). With P alone it overshoots and swings; "
-                   "try a smaller P, or add some D to brake it.")
+                   "try a smaller P, or add some D to brake it. " + LATE)
     if m["reach_time_1"] == float("inf"):
         out.append("It never settled at the first height. Is P too small (too lazy), or too big (it keeps swinging)?")
     elif m["reach_time_1"] > 8:
@@ -34,28 +41,53 @@ def feedback_2a(m: dict, stage: int) -> list[str]:
 def feedback_2b(m: dict) -> list[str]:
     out = []
     if m["crashed"]:
-        out.append(f"Crashed ({m['crash_reason']}). Check which axis oscillated: lower its P or raise its D.")
+        out.append(f"Crashed ({m['crash_reason']}). Check which axis oscillated: lower its P or raise its D. " + LATE)
     elif not m["took_off"]:
         out.append("The drone never finished its takeoff climb (it must reach 1.8 m). Tune the Z sliders: "
                    "enough Kp to lift, and Ki to close the gap.")
     else:
         if not m["bronze"]:
-            out.append(f"Bronze not yet: longest time inside +-0.2 m was {m['longest_in_band_0.2']:.1f} s (need 20 s).")
+            out.append(f"Bronze not yet: longest time inside +-{BRONZE_BAND} m was {m['longest_in_band']:.1f} s "
+                       f"(need {BRONZE_TIME:.0f} s).")
             for ax in "xyz":
                 off = m.get(f"hold_error_{ax}", 0.0)
-                if off > 0.08:
+                if off > 0.06:
                     out.append(f"{ax.upper()} was on average {off*100:.0f} cm off while it should be still. "
                                f"Steady offset: more {ax.upper()} Ki. Swinging: more {ax.upper()} Kd.")
         else:
             out.append("BRONZE: steady hover held. You can start Task 3 (bonus).")
         if m.get("silver"):
             out.append("SILVER: it recovered from the gust.")
-        elif "recovered_0.3_within_5s" in m and m["bronze"]:
-            out.append("Silver not yet: after the gust it should be back within 0.3 m in 5 s "
-                       f"(peak offset {m['gust_max_dev']:.2f} m). A stronger I and D help.")
+        elif "recovered_after_gust" in m and m["bronze"]:
+            out.append(f"Silver not yet: after the first gust it should be back within {SILVER_BAND} m in "
+                       f"{SILVER_TIME:.0f} s (peak offset {m['gust_max_dev']:.2f} m). Which gains resist a push?")
         if m.get("gold"):
             out.append("GOLD: both gusts barely moved it, and it settled tightly again.")
         elif "final_hold_dev" in m and m.get("silver"):
-            out.append(f"Gold not yet: gust push-away {max(m['gust_max_dev'], m['gust2_max_dev']):.2f} m (need <= 0.85), "
-                       f"hover 5 s after the 2nd gust within {m['final_hold_dev']:.2f} m (need <= 0.15).")
+            out.append(f"Gold not yet: gust push-away {max(m['gust_max_dev'], m['gust2_max_dev']):.2f} m "
+                       f"(need <= {GOLD_PEAK}), hover 5 s after the 2nd gust within {m['final_hold_dev']:.2f} m "
+                       f"(need <= {GOLD_TAIL}).")
     return out
+
+
+def practice_hint(axis: str, error) -> str:
+    """A hint from how one axis behaved over the last few seconds of practice.  error = target - position.
+    It describes what the drone is doing and asks a question; it does not give the answer."""
+    e = np.asarray(error, dtype=float)
+    mean, span = float(e.mean()), float(np.ptp(e))
+    crossings = int(np.sum(np.diff(np.sign(e - mean)) != 0))
+    name = axis.upper()
+    if span > 0.12 and crossings >= 3:
+        half = len(e) // 2
+        if np.ptp(e[half:]) > 1.1 * np.ptp(e[:half]):
+            return f"{name}: the swings are GROWING. Something is pushing too hard, or reacting too late."
+        return f"{name}: it keeps swinging ({span*100:.0f} cm from side to side). Which term acts as the brake?"
+    if abs(mean) > 0.05 and span < 0.05:
+        return f"{name}: it is calm but stays {abs(mean)*100:.0f} cm off target. Which term remembers an error?"
+    if abs(mean) > 0.4:
+        return f"{name}: still far from the target ({abs(mean)*100:.0f} cm). Is the push strong enough?"
+    if span > 0.05:
+        return f"{name}: it is still creeping, about {abs(mean)*100:.0f} cm off. Too much brake, or too little push?"
+    if abs(mean) > 0.02:
+        return f"{name}: nearly there, {abs(mean)*100:.0f} cm off. Can you close the last gap without new wobble?"
+    return f"{name}: steady and on target here. Now ask: how quickly did it get there, and will it survive the TEST?"

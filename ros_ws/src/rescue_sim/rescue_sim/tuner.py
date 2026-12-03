@@ -12,16 +12,18 @@ import sys
 import threading
 import time
 import tkinter as tk
-from collections import deque
 from tkinter import ttk
 
 import rclpy
 from rclpy.node import Node
 from std_msgs.msg import String
 
+from rescue_core.scoring import BRONZE_BAND
 from rescue_msgs.msg import DroneState, PIDDebug, PIDGains
 
-RANGES = {"kp": (0, 400), "ki": (0, 100), "kd": (0, 1200)}
+RANGES = {"kp": (0, 600), "ki": (0, 150), "kd": (0, 1600)}
+WINDOW_S = {"2a": 60.0, "2b": 90.0}      # starting width of the graph; it widens when the line reaches the right edge
+MAX_POINTS = 4000                        # per line when drawing (long flights are thinned out)
 CLUB = "Aeromodelling Club IIT BHU"
 
 
@@ -35,10 +37,10 @@ class TunerNode(Node):
         self.pub_e = self.create_publisher(String, "/sim/event", 10)
         self.create_subscription(DroneState, "/drone/state", self.on_state, 10)
         self.create_subscription(PIDDebug, "/pid/debug", self.on_dbg, 10)
-        n = 1500
-        self.t = deque(maxlen=n)
-        self.pos = {ax: deque(maxlen=n) for ax in "xyz"}
-        self.tgt = {ax: deque(maxlen=n) for ax in "xyz"}
+        self.window = WINDOW_S.get(self.task, 90.0)
+        self.t = []                                          # the whole flight is kept until a new run starts
+        self.pos = {ax: [] for ax in "xyz"}
+        self.tgt = {ax: [] for ax in "xyz"}
         self.status = ""
         self.helped = []                                     # axes the helper is holding right now (2b)
         self.battery = 100.0
@@ -174,50 +176,62 @@ def main():
 
     root.protocol("WM_DELETE_WINDOW", close_window)
 
-    def draw_errors(t):
-        """2b: one graph for all axes - how far each one is from its target.  Zero stays in the middle."""
-        ax1.axhspan(-0.2, 0.2, color="#2ecc71", alpha=.12, label="within 0.2 m")
+    colours = {"x": "#d62728", "y": "#1f77b4", "z": "#9467bd"}
+    lines = {}                                               # made once, then only their data changes
+    if node.task == "2a":
+        lines["z"], = ax1.plot([], [], label="z actual")
+        lines["target"], = ax1.plot([], [], "--", label="z target")
+        ax1.set_ylabel("position (m)")
+    else:                                                    # one graph for all axes: zero stays in the middle
+        ax1.axhspan(-BRONZE_BAND, BRONZE_BAND, color="#2ecc71", alpha=.12, label=f"within {BRONZE_BAND} m")
         ax1.axhline(0.0, color="black", linewidth=1, linestyle="--")
-        largest = 0.0
-        for a, colour in (("x", "#d62728"), ("y", "#1f77b4"), ("z", "#9467bd")):
+        for a, colour in colours.items():
+            lines[a], = ax1.plot([], [], color=colour, label=f"{a} error")
+        ax1.set_ylabel("error = target - position (m)")
+    ax1.set_xlabel("time (s)"); ax1.grid(alpha=.3)
+    ax1.legend(loc="upper right", fontsize=9)
+    ax1.set_xlim(0, node.window)
+    ax1.set_ylim(*((-0.2, 2.7) if node.task == "2a" else (-0.8, 0.8)))
+    fig.tight_layout()
+
+    def draw_graph():
+        t = list(node.t)                                     # snapshots: the ROS thread keeps appending
+        data = {}
+        for a in node.axes:
             pos, tgt = list(node.pos[a]), list(node.tgt[a])
             m = min(len(t), len(pos), len(tgt))
-            if m:
-                err = [g - v for g, v in zip(tgt[-m:], pos[-m:])]
-                ax1.plot(t[-m:], err, color=colour, label=f"{a} error")
-                largest = max(largest, max(abs(e) for e in err))
-        limit = max(0.8, largest * 1.1)
-        ax1.set_ylim(-limit, limit)
-        ax1.legend(loc="upper right", fontsize=9)
+            data[a] = (t[-m:] if m else [], pos[-m:] if m else [], tgt[-m:] if m else [])
+        width = node.window
+        while t and t[-1] > width:                           # never cut off the start: widen instead
+            width *= 1.5
+        ax1.set_xlim(0, width)
+        step = max(1, len(t) // MAX_POINTS)
+        if node.task == "2a":
+            ts, pos, tgt = data["z"]
+            lines["z"].set_data(ts[::step], pos[::step])
+            lines["target"].set_data(ts[::step], tgt[::step])
+            if ts:                                           # steady scale: the target line must not seem to move
+                ax1.set_ylim(min(min(tgt) - 1.7, min(pos) - 0.1), max(max(tgt) + 1.2, max(pos) + 0.1))
+        else:
+            largest = 0.0
+            for a, (ts, pos, tgt) in data.items():
+                err = [g - v for g, v in zip(tgt, pos)]
+                lines[a].set_data(ts[::step], err[::step])
+                largest = max([largest] + [abs(e) for e in err])
+            limit = max(0.8, largest * 1.1)
+            ax1.set_ylim(-limit, limit)
+        canvas.draw_idle()
 
     def redraw():
         if node.shutdown_requested:
             root.quit()
             return
-        ax1.clear()
-        t = list(node.t)                                     # snapshots: the ROS thread keeps appending
-        if node.task != "2a":
-            draw_errors(t)
-        elif t:
-            for a in node.axes:
-                pos, tgt = list(node.pos[a]), list(node.tgt[a])
-                m = min(len(t), len(pos), len(tgt))
-                ax1.plot(t[-m:], pos[-m:], label=f"{a} actual")
-                ax1.plot(t[-m:], tgt[-m:], "--", label=f"{a} target")
-            ax1.legend(loc="upper left", fontsize=9)
-        if t and node.task == "2a":                          # steady scale: the target line must not seem to move
-            targets = [v for a in node.axes for v in node.tgt[a]]
-            values = [v for a in node.axes for v in node.pos[a]]
-            if targets and values:
-                ax1.set_ylim(min(min(targets) - 1.2, min(values) - 0.1), max(max(targets) + 1.2, max(values) + 0.1))
-        ax1.set_ylabel("position (m)" if node.task == "2a" else "error = target - position (m)")
-        ax1.set_xlabel("time (s)"); ax1.grid(alpha=.3)
-        fig.tight_layout(); canvas.draw_idle()
+        draw_graph()
         problem = node.problem()
         helper = f"\nhelper is holding: {', '.join(node.helped)}" if node.task != "2a" and node.helped else ""
         info.configure(text=problem or f"status: {node.status}\nbattery: {node.battery:.0f}%{helper}\n\n{node.message}",
                        foreground="#c0392b" if problem else "")
-        root.after(150, redraw)
+        root.after(200, redraw)
 
     def keep_sending():
         push()

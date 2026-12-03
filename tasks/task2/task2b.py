@@ -11,9 +11,9 @@ STAGES
     stage 3:  two wind gusts while holding the point
 
 PASS LEVELS (stage 3)
-    BRONZE  hold the point within 0.2 m for 20 s              <- needed for Task 3 (bonus)
-    SILVER  after a gust, be back within 0.3 m in 5 s
-    GOLD    never pushed more than 0.85 m by a gust, and within 0.15 m again 5 s after the second one
+    BRONZE  hold the point within 0.15 m for 20 s             <- needed for Task 3 (bonus)
+    SILVER  after the first gust, be back within 0.2 m in 4 s
+    GOLD    never pushed more than 0.80 m by a gust, and within 0.15 m again 5 s after the second one
 
     python3 task2b.py --stage 1       # edit gains_2b.json between runs
 
