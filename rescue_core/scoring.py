@@ -70,12 +70,14 @@ def metrics_task2a(log, scenario) -> dict:
 
 
 # ---------------------------------------------------------------- Task 2b
-BRONZE_BAND = 0.15   # m: how close the hover must stay
-BRONZE_TIME = 20.0   # s: ... for this long without a break
-SILVER_BAND = 0.20   # m: back this close ...
-SILVER_TIME = 4.0    # s: ... this soon after the first gust ends
-GOLD_PEAK = 0.80     # m: largest push-away allowed in either gust
-GOLD_TAIL = 0.15     # m: how tight the hover must be 5 s after the second gust
+# Every axis has its own limits (metres).  A level is reached only when ALL three axes meet theirs.
+BRONZE_BAND = {"x": 0.25, "y": 0.30, "z": 0.15}   # how close the hover must stay ...
+BRONZE_TIME = 10.0                                # ... for this many seconds without a break
+SILVER_BAND = {"x": 0.30, "y": 0.35, "z": 0.20}   # back this close ...
+SILVER_TIME = 6.0                                 # ... within this many seconds after the first gust ends
+GOLD_PEAK = {"x": 0.90, "y": 0.80, "z": 0.40}     # largest push-away allowed in either gust
+GOLD_TAIL = {"x": 0.22, "y": 0.27, "z": 0.12}     # how tight the hover must be 5 s after the second gust
+
 
 def _longest_run(mask, dt):
     best = cur = 0
@@ -94,30 +96,40 @@ def metrics_task2b(log, scenario) -> dict:
     if log.t_takeoff is None or log.crashed:
         return m
     t0 = log.t_takeoff
+    off = np.abs(a["true"] - a["target"])                         # per axis: columns x, y, z
     err = np.linalg.norm(a["true"] - a["target"], axis=1)         # 3-D position error
+    full = bool(t[-1] >= scenario.duration - 0.1)
+    def inside(bands):                                            # all three axes within their own limit
+        return np.all(off <= np.array([bands[ax] for ax in "xyz"]), axis=1)
     hold = (t >= t0) & (t < t0 + scenario.HOLD_END)
-    m["longest_in_band"] = _longest_run(err[hold] <= BRONZE_BAND, 0.02)
-    m["bronze"] = m["longest_in_band"] >= BRONZE_TIME and bool(t[-1] >= scenario.duration - 0.1)
+    m["longest_in_band"] = _longest_run(inside(BRONZE_BAND)[hold], 0.02)
+    for i, ax in enumerate("xyz"):
+        m[f"longest_in_band_{ax}"] = _longest_run(off[hold, i] <= BRONZE_BAND[ax], 0.02)
+    m["bronze"] = m["longest_in_band"] >= BRONZE_TIME and full
     late = (t >= t0 + 20.0) & (t < t0 + scenario.HOLD_END)       # per axis, once it should be still
     if late.any():
-        off = np.abs(a["true"] - a["target"])[late].mean(axis=0)
-        m["hold_error_x"], m["hold_error_y"], m["hold_error_z"] = (float(v) for v in off)
+        mean = off[late].mean(axis=0)
+        m["hold_error_x"], m["hold_error_y"], m["hold_error_z"] = (float(v) for v in mean)
     if scenario.stage < 3:
         m["silver"] = m["gold"] = False
         return m
-    full = bool(t[-1] >= scenario.duration - 0.1)
     def gust(start):
         g0, g_end = t0 + start, t0 + start + scenario.GUST_LEN
         during = (t >= g0) & (t <= g_end + 5.0)
         after = (t >= g_end) & (t <= g_end + SILVER_TIME)
-        peak = float(err[during].max()) if after.any() else 9.9
-        return peak, after
-    m["gust_max_dev"], after1 = gust(scenario.GUST_T)
-    m["recovered_after_gust"] = bool(after1.any() and (err[after1] <= SILVER_BAND).any())
+        peaks = off[during].max(axis=0) if after.any() else np.full(3, 9.9)
+        return (float(err[during].max()) if after.any() else 9.9), peaks, after
+    m["gust_max_dev"], peaks1, after1 = gust(scenario.GUST_T)
+    m["recovered_after_gust"] = bool(after1.any() and inside(SILVER_BAND)[after1].any())
     m["silver"] = m["bronze"] and m["recovered_after_gust"] and full
-    # gold: both gusts kept small, and back to a tight hover within 5 s of the second one
-    m["gust2_max_dev"], after2 = gust(scenario.GUST2_T)
+    # gold: both gusts kept small on every axis, and back to a tight hover within 5 s of the second one
+    m["gust2_max_dev"], peaks2, _ = gust(scenario.GUST2_T)
     tail = t >= t0 + scenario.GUST2_T + scenario.GUST_LEN + 5.0
     m["final_hold_dev"] = float(err[tail].max()) if tail.any() else 9.9
-    m["gold"] = m["silver"] and max(m["gust_max_dev"], m["gust2_max_dev"]) <= GOLD_PEAK and m["final_hold_dev"] <= GOLD_TAIL
+    ok = True
+    for i, ax in enumerate("xyz"):
+        m[f"gust_peak_{ax}"] = float(max(peaks1[i], peaks2[i]))
+        m[f"final_hold_{ax}"] = float(off[tail, i].max()) if tail.any() else 9.9
+        ok = ok and m[f"gust_peak_{ax}"] <= GOLD_PEAK[ax] and m[f"final_hold_{ax}"] <= GOLD_TAIL[ax]
+    m["gold"] = m["silver"] and ok
     return m

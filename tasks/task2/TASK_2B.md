@@ -68,7 +68,7 @@ The graph shows **error = target - position** against time, with one line each f
 | a line on the dashed **zero** line | that axis is exactly on target |
 | a line above or below zero and staying there | a steady offset |
 | a line crossing zero again and again | that axis is swinging |
-| the green band | within 0.15 m, which you need for bronze |
+| the dotted lines | the bronze limit of each axis, in the same colour as its line |
 
 The line is drawn from left to right and the whole flight stays visible until you start a new one. When the line reaches
 the right edge, the time axis gets wider.
@@ -80,8 +80,8 @@ Press **Practice (fixed target)**. The drone starts on the ground. **Restart** b
 Practice mode removes the delay and battery drain so you can see each term clearly. The weak motors and the side
 breeze are still there. No result file is written.
 
-**The test drone is harder to fly than the practice drone:** its motors and sensor react later. Gains that are very
-large may look fine in practice and wobble or crash in the test.
+**The test drone is a little harder to fly than the practice drone:** it has motor delay, sensor delay and battery
+drain, and the two gusts.
 
 **The helper:** in practice, any axis whose **Kp is 0** is flown by a helper, and the tuner says
 `helper is holding: ...`. As soon as you raise Kp on that axis, it is yours. So you can tune one axis at a time.
@@ -138,13 +138,17 @@ It also tells you where your result file was saved.
 After each test run: read the hints, change **one** slider, and run again.
 
 ## Levels to reach
-| Level | You must |
-|---|---|
-| **Bronze** | stay within 0.15 m of the point for 20 s in a row during the hold, and finish without crashing |
-| **Silver** | bronze, and be back within 0.2 m within 4 s after gust 1 |
-| **Gold** | silver, never pushed more than 0.80 m by either gust, and within 0.15 m again from 5 s after gust 2 |
+Every axis has **its own limits**, and a level counts only when **all three** axes meet theirs.
 
-**Bronze unlocks the bonus Task 3.** Your X and Y gains are then saved automatically.
+| Level | You must | X | Y | Z |
+|---|---|---|---|---|
+| **Bronze** | stay this close, all axes together, for 10 s in a row during the hold, and finish without crashing | 0.25 m | 0.30 m | 0.15 m |
+| **Silver** | bronze, and be back this close within 6 s after gust 1 | 0.30 m | 0.35 m | 0.20 m |
+| **Gold** (push) | silver, and never be pushed further than this by either gust | 0.90 m | 0.80 m | 0.40 m |
+| **Gold** (settle) | ... and stay this close again from 5 s after gust 2 | 0.22 m | 0.27 m | 0.12 m |
+
+**Your gains go to Task 3 automatically:** every test run that does not crash saves them. Better gains make the bonus
+mission easier to fly.
 
 ## How you are scored
 Mentors score this task on two things:

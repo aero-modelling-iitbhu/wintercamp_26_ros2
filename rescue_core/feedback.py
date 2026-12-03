@@ -47,26 +47,30 @@ def feedback_2b(m: dict) -> list[str]:
                    "enough Kp to lift, and Ki to close the gap.")
     else:
         if not m["bronze"]:
-            out.append(f"Bronze not yet: longest time inside +-{BRONZE_BAND} m was {m['longest_in_band']:.1f} s "
-                       f"(need {BRONZE_TIME:.0f} s).")
+            out.append(f"Bronze not yet: all three axes must be inside their own limits together for {BRONZE_TIME:.0f} s "
+                       f"(your best: {m['longest_in_band']:.1f} s).")
             for ax in "xyz":
-                off = m.get(f"hold_error_{ax}", 0.0)
-                if off > 0.06:
-                    out.append(f"{ax.upper()} was on average {off*100:.0f} cm off while it should be still. "
+                best = m.get(f"longest_in_band_{ax}", 0.0)
+                if best < BRONZE_TIME:
+                    out.append(f"{ax.upper()} stayed within {BRONZE_BAND[ax]} m for only {best:.1f} s "
+                               f"(average {m.get(f'hold_error_{ax}', 0.0)*100:.0f} cm off later on). "
                                f"Steady offset: more {ax.upper()} Ki. Swinging: more {ax.upper()} Kd.")
         else:
-            out.append("BRONZE: steady hover held. You can start Task 3 (bonus).")
+            out.append("BRONZE: steady hover held.")
         if m.get("silver"):
             out.append("SILVER: it recovered from the gust.")
         elif "recovered_after_gust" in m and m["bronze"]:
-            out.append(f"Silver not yet: after the first gust it should be back within {SILVER_BAND} m in "
-                       f"{SILVER_TIME:.0f} s (peak offset {m['gust_max_dev']:.2f} m). Which gains resist a push?")
+            limits = ", ".join(f"{ax.upper()} {SILVER_BAND[ax]} m" for ax in "xyz")
+            out.append(f"Silver not yet: within {SILVER_TIME:.0f} s after the first gust it should be back inside "
+                       f"{limits}. Which gains resist a push?")
         if m.get("gold"):
-            out.append("GOLD: both gusts barely moved it, and it settled tightly again.")
+            out.append("GOLD: the gusts barely moved it on any axis, and it settled tightly again.")
         elif "final_hold_dev" in m and m.get("silver"):
-            out.append(f"Gold not yet: gust push-away {max(m['gust_max_dev'], m['gust2_max_dev']):.2f} m "
-                       f"(need <= {GOLD_PEAK}), hover 5 s after the 2nd gust within {m['final_hold_dev']:.2f} m "
-                       f"(need <= {GOLD_TAIL}).")
+            for ax in "xyz":
+                peak, rest = m[f"gust_peak_{ax}"], m[f"final_hold_{ax}"]
+                if peak > GOLD_PEAK[ax] or rest > GOLD_TAIL[ax]:
+                    out.append(f"Gold not yet on {ax.upper()}: pushed {peak:.2f} m (need <= {GOLD_PEAK[ax]}), "
+                               f"settled within {rest:.2f} m (need <= {GOLD_TAIL[ax]}).")
     return out
 
 

@@ -1,89 +1,167 @@
 """
 TASK 3 (BONUS) - RESCUE RUN                  Aeromodelling Club IIT BHU
 
-You write the MISSION: make the drone find its way to every survivor and come home.
-The drone flies with the PID controller and YOUR Task 2b x/y gains (saved when you reached bronze).
-You never touch the controller here - you only decide WHERE to go and in WHAT ORDER.
+THE PROBLEM IN ONE LINE
+    Tell the drone WHERE to fly and in WHAT ORDER, so that it rescues all survivors and comes home.
+    The flying itself is done for you, using the controller and your own Task 2b gains
+    (they are picked up automatically).  You never write a controller here.
 
-The rules
-  * Rescue a survivor by hovering within 0.45 m of them for 2 seconds (slower than 0.35 m/s).
-  * Rescue ALL 3 CRITICAL (red) survivors BEFORE any STABLE (yellow) one.
-  * Buildings and ruins are NO-FLY cells: never enter one.  (Hitting one crashes the drone.)
-  * After the last survivor, fly back to the home pad and land on it.
-  * Level 5 only: the battery is limited.  Flying costs battery - every second, and a bit more
-    the faster you go.  Wasteful routes run out and the drone drops where it is.
+THE RULES
+    * Rescue = hover within 0.45 m of a survivor for 2 seconds, moving slowly (under 0.35 m/s).
+    * ALL critical (red) survivors BEFORE any stable (yellow) one.
+    * Never enter a building or ruin cell.
+    * Finish by flying home and landing.
+    * Level 5 only: limited battery.
 
-What you can use  (api = the object passed to mission)
-  api.home                    the home cell, e.g. "F7"
-  api.survivors               list of {"cell": "E4", "kind": "critical" | "stable"}  (shuffled!)
-  api.obstacles               list of no-fly cells
-  api.takeoff()               climb from the pad to cruise height (1.5 m)
-  api.fly_to_cell("E4", speed=1.0, hold=0.0)    fly to a cell centre; returns when arrived
-  api.fly_to(x, y, speed=1.0, hold=0.0)         the same, in metres
-  api.land()                  descend where you are and switch off
-  api.position(), api.cell(), api.at_target(x, y), api.battery_percent(), api.time(), api.log("text")
-  from rescue_core.grid import cell_to_xy, xy_to_cell, neighbours, parse_cell, make_cell
+WHAT YOU WRITE (in this order; see TASK_3.md)
+    stage 1   mission()      fly to one survivor
+    stage 2   plan_route()   find a way around buildings
+    stage 3   mission()      rescue everyone and come home
+    stage 4   plan_order()   critical survivors first
+    stage 5   anything       fit within the battery
 
-Grid: columns A..L (left to right), rows 1..12 (top to bottom).  Cells are 1 m wide.
+RUN
+    source ~/wintercamp_26_ros2/env.sh ; cd tasks/task3
+    python3 task3.py --level 1            (add --viewer to watch; open task3_path.png afterwards)
 
-LEVELS  (run:  python3 task3.py --level N)
-  1  fly to ONE survivor and hover there
-  2  rescue all 7 (any order), come home, land
-  3  critical first, then stable
-  4  never enter a building or ruin cell   (hint: you need a path that goes AROUND them)
-  5  do it all within the battery limit    (hint: a shorter route and a good speed)
-
-If something ends the flight (crash, empty battery) the run stops and tells you why.
-After every run you get task3_path.png: your flight drawn on the arena.
+USING AI?  You may ask it to explain things.  Ask about ONE stage at a time, try the idea on paper first, and
+make sure you can explain every line: your screen recording asks you to.
 """
 from rescue_core.grid import cell_to_xy, make_cell, neighbours, parse_cell, xy_to_cell
 
+# ===========================================================================
+# BACKGROUND: the things you work with
+# ===========================================================================
+# A CELL is text such as "E4": column letter (A..L, left to right) + row number (1..12, top to bottom).
+#
+#     cell_to_xy("E4")    -> (x, y): the centre of the cell in metres.  The drone flies in metres.
+#     neighbours("E4")    -> ['E3', 'E5', 'D4', 'F4']: the cells that share a side with E4
+#
+# A SURVIVOR is a dictionary:        s = {"cell": "E4", "kind": "critical"}
+#     s["cell"] gives "E4"           s["kind"] gives "critical" or "stable"
+#
+# The object `api` is your remote control:
+#     api.takeoff()                                    leave the ground
+#     api.fly_to(x, y, speed=1.0, hold=0.0)            fly to a point (metres); hold = seconds to hover there
+#     api.fly_to_cell("E4", speed=1.0, hold=0.0)       the same, but you give a cell
+#     api.land()                                       come down and switch off
+#     api.home          the home cell                  api.survivors   list of survivor dictionaries
+#     api.obstacles     list of no-fly cells           api.log("text") print a message with the time
+#     api.battery_percent()    api.time()    api.cell()    api.position()
+# Each fly command finishes ONLY WHEN THE DRONE HAS ARRIVED, so your lines run one after another.
 
-# ---------------------------------------------------------------------------
-# LEVEL 3 - which survivor first?
-# ---------------------------------------------------------------------------
+
+# ===========================================================================
+# STAGE 4 (levels 3 and 4) - in which order?
+# ===========================================================================
 def plan_order(survivors):
-    """Return the survivors (list of dicts) in the order you want to visit them.
+    """Put the survivors in the order you want to visit them.
 
-    TODO (level 3): all critical ones must come first.  Easiest: split the list into critical
-    and stable.  Better: also order each group so the trip is short (nearest first?  or try
-    every order - there are only 3! x 4! = 144 of them!).
+    Receives : survivors, a list such as
+                   [{"cell": "C9", "kind": "stable"}, {"cell": "F4", "kind": "critical"}, ...]
+    Returns  : a list with the same dictionaries, all "critical" ones first
+
+    FIRST VERSION (enough for level 3):
+        make two empty lists, look at every survivor, put it into the right list by its "kind",
+        and return the two lists joined together.
+
+    BETTER VERSION (helps with level 5):
+        the order INSIDE each group changes how far you fly.
+          - How would you measure the distance between two cells?  (cell_to_xy and Pythagoras)
+          - Idea A, "nearest first": from where you are, always go to the closest one left.
+          - Idea B, "try them all": itertools.permutations lists every possible order.
+            How many orders are there for 3 survivors?  For 4?
+        You may give this function more inputs (for example the home cell) if you need them.
+
+    TEST IT without flying:
+        python3 -c "from mission import plan_order; print(plan_order([{'cell':'C9','kind':'stable'},{'cell':'F4','kind':'critical'}]))"
     """
+    # TODO: write your code here, then delete the "raise" line
     raise NotImplementedError("TODO: plan_order")
 
 
-# ---------------------------------------------------------------------------
-# LEVEL 4 - going AROUND buildings
-# ---------------------------------------------------------------------------
+# ===========================================================================
+# STAGE 2 - how to get there without hitting anything
+# ===========================================================================
 def plan_route(start, goal, obstacles):
-    """Return a list of cells from `start` to `goal` (both included) that never uses an obstacle.
+    """Find a way from one cell to another that avoids all obstacle cells.
 
-    TODO (level 4): breadth-first search (BFS).  Idea:
-      * keep a queue of cells to explore and remember, for each cell, which cell you came from;
-      * start with `start`; take a cell out; for each neighbour (use neighbours(cell)) that is
-        not an obstacle and not seen yet, remember where it came from and put it in the queue;
-      * stop when you reach `goal`, then walk back through "came from" to build the route.
+    Receives : start      a cell, e.g. "F7"
+               goal       a cell, e.g. "F4"
+               obstacles  a list of cells you must not use
+    Returns  : a list of cells, from start to goal (BOTH included), each one a neighbour of the one before
+               e.g. ["F7", "E7", "E6", "E5", "E4", "F4"]
+
+    THE IDEA: breadth-first search (BFS)
+        Imagine water spreading from the start, one cell at a time, flowing around the buildings.
+        When it reaches the goal, you follow it backwards to see which way it came.
+
+    WHAT YOU NEED TO REMEMBER WHILE SEARCHING
+        a QUEUE       cells reached but not yet explored (first in, first out: a list or collections.deque)
+        CAME_FROM     a dictionary: came_from[cell] = the cell you were in when you first reached it
+                      (it also tells you which cells you have already seen)
+
+    THE STEPS
+        1. the queue holds only the start; came_from says the start came from nowhere (None)
+        2. while the queue is not empty:
+              take the OLDEST cell out of the queue
+              for each of its neighbours:
+                  if it is not an obstacle AND not yet in came_from:
+                      remember where it came from, and add it to the queue
+        3. build the route backwards: begin at goal, keep asking came_from, until you reach start
+        4. that list is back to front: reverse it and return it
+
+    THINK: why does this give a SHORTEST route?  What should happen if the goal cannot be reached?
+    DRAW IT: try a 3 x 3 grid on paper with one blocked cell before you write any code.
+
+    TEST IT without flying:
+        python3 -c "from mission import plan_route; print(plan_route('F7', 'F4', ['F6', 'F5']))"
     """
+    # TODO: write your code here, then delete the "raise" line
     raise NotImplementedError("TODO: plan_route")
 
 
-# ---------------------------------------------------------------------------
-# THE MISSION
-# ---------------------------------------------------------------------------
+# ===========================================================================
+# STAGES 1, 3, 4, 5 - the mission itself
+# ===========================================================================
 def mission(api):
+    """The whole flight, written as a list of instructions to the drone."""
     api.takeoff()
 
-    # TODO (level 1): fly to the first survivor and hover there for a few seconds.
-    #   x, y = cell_to_xy(api.survivors[0]["cell"])
-    #   api.fly_to(x, y, hold=3.0)
-    #
-    # TODO (level 2): visit every survivor in api.survivors, then fly back to api.home and land.
-    #   for s in api.survivors: ...
-    #
-    # TODO (level 3): use plan_order(api.survivors) instead.
-    #
-    # TODO (level 4): between survivors, use plan_route(current_cell, next_cell, api.obstacles)
-    #   and fly through its cells one by one (api.fly_to_cell).
-    #
-    # TODO (level 5): try a different speed=...  Which costs less battery in total?
+    # ----- STAGE 1 (level 1): visit ONE survivor -------------------------------
+    #   a) pick the first survivor from api.survivors      (lists start at index 0)
+    #   b) turn its cell into metres with cell_to_xy
+    #   c) fly there and hover a few seconds   (which argument of fly_to does the hovering?)
+    #   WHY must it hover?  Read the rescue rule at the top.
+
+    # ----- STAGE 3 (levels 2 and 4): everyone, safely, and home ----------------
+    #   replace your stage 1 code with:
+    #       here = the home cell
+    #       for each survivor:
+    #           route = plan_route(here, <their cell>, <the obstacles>)
+    #           fly through the cells of the route one after another
+    #           hover at the last one long enough to rescue them
+    #           update "here"        (what happens if you forget this?)
+    #       plan a route back home, fly it, and land
+
+    # ----- STAGE 4 (levels 3 and 4): critical first ----------------------------
+    #   change ONE thing: which list does your "for each survivor" loop go through?
+
+    # ----- STAGE 5 (level 5): the battery ---------------------------------------
+    #   battery is used every second, and more when flying fast.  Experiment:
+    #       - speed=...  : print api.battery_percent() and compare a few values
+    #       - must you stop at every cell of a route, or can you safely skip some?
+    #       - how long do you really need to hover?
+    #   Change one thing at a time and write down what happened.
+
+    # Delete this line as soon as you have written stage 1:
     raise NotImplementedError("TODO: mission")
+
+
+# ===========================================================================
+# BEFORE YOU SUBMIT - can you answer these in your own words?
+#   1. What does came_from store, and why do you walk it backwards?
+#   2. Why can't the drone fly in straight lines between survivors?
+#   3. How did you choose the visiting order?
+#   4. What did you change to save battery, and why did it help?
+# ===========================================================================

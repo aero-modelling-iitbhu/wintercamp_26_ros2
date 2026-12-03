@@ -6,14 +6,15 @@ TASK 3 (BONUS) - run your mission.            Aeromodelling Club IIT BHU
     python3 task3.py --level 5          # battery limit
     python3 task3.py --level 2 --viewer # watch it live in the 3-D window
 
-You need bronze in Task 2b first: reach it with a TEST run in the tuner (task:=2b)
-(that saves your x/y gains here as saved_gains.json).
+Your Task 2b gains are used AUTOMATICALLY: every TEST run in the tuner (task:=2b) that does not crash saves them
+here as saved_gains.json.  (If that file is missing, the newest result_2b file is used.)
 
 After each run: a checklist of what your mission achieved, task3_path.png (your flight drawn on
 the arena) and - if the mission ran to its end - a RESULT FILE with your name in results/.
 Send the result file, your mission.py and a screen recording to the mentors.
 """
 import argparse
+import glob
 import importlib.util
 import json
 import os
@@ -25,7 +26,7 @@ sys.path.insert(0, os.path.join(HERE, "..", ".."))
 from rescue_core.arena import CAMP_SEED, generate_layout
 from rescue_core.mission import (CAPACITY_LIMIT, CAPACITY_PRACTICE, level_report, run_mission,
                                  save_path_png)
-from rescue_core.results import write_result
+from rescue_core.results import ROOT, write_result
 from rescue_core.taskrun import load_class, make_controller
 
 
@@ -36,25 +37,48 @@ def load_mission(path):
     return mod.mission
 
 
+def find_gains(path=None):
+    """(gains, file they came from): saved_gains.json, else the newest result_2b file."""
+    if path is None:
+        path = os.path.join(HERE, "saved_gains.json")
+        if not os.path.exists(path):
+            found = [f for d in (ROOT, os.path.join(ROOT, "results"))
+                     for f in glob.glob(os.path.join(d, "result_2b_*.json"))]
+            if not found:
+                return None, None
+            path = max(found, key=os.path.getmtime)
+    if not os.path.exists(path):
+        return None, None
+    with open(path) as f:
+        data = json.load(f)
+    data = data.get("gains", data)                      # a result file keeps them under "gains"
+    if not {"x", "y"} <= set(data):
+        return None, None
+    return data, path
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--level", type=int, default=1, choices=(1, 2, 3, 4, 5))
-    ap.add_argument("--gains", default=os.path.join(HERE, "saved_gains.json"))
+    ap.add_argument("--gains", default=None, help="normally not needed: your Task 2b gains are found for you")
     ap.add_argument("--controller", default=os.path.join(HERE, "..", "task2", "pid_controller.py"))
     ap.add_argument("--mission", default=os.path.join(HERE, "mission.py"))
     ap.add_argument("--viewer", action="store_true")
     ap.add_argument("--seed", type=int, default=CAMP_SEED, help="mentors only: a different arena")
     args = ap.parse_args()
 
-    if not os.path.exists(args.gains):
-        sys.exit("\n  Task 3 is a bonus for students who reached BRONZE in Task 2b.\n"
-                 "  Do TEST runs in the Task 2b tuner until it says BRONZE - it then saves your gains here.\n")
-    gains = json.load(open(args.gains))
+    gains, source = find_gains(args.gains)
+    if gains is None:
+        sys.exit("\n  No Task 2b gains found yet.\n"
+                 "  Do a TEST run in the Task 2b tuner first - your gains are then picked up automatically.\n")
     cls = load_class(args.controller)
-    controllers = {ax: make_controller(cls, gains[ax], 3) for ax in ("x", "y")}
+    controllers = {ax: make_controller(cls, gains[ax], 3) for ax in ("x", "y", "z") if ax in gains}
     layout = generate_layout(args.seed)
     limit = args.level == 5
     cap = CAPACITY_LIMIT if limit else CAPACITY_PRACTICE
+    print(f"\nUsing your Task 2b gains from {os.path.relpath(source, ROOT)}:")
+    for ax in controllers:
+        print(f"  {ax}:  Kp {gains[ax]['kp']:.0f}   Ki {gains[ax]['ki']:.0f}   Kd {gains[ax]['kd']:.0f}")
     print(f"\nTask 3, level {args.level}   battery: {cap:.0f} units{' (LIMIT)' if limit else ' (practice)'}\n")
     try:
         mission_fn = load_mission(args.mission)

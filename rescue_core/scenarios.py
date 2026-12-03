@@ -19,7 +19,7 @@ def training_layout() -> dict:
 # Constant disturbances.  P and D alone settle OFF target because of these; only I can remove the offset.
 WEAK_MOTORS = 0.90               # 2a: the motors give 10 % less than "neutral throttle = hover" assumes
 BREEZE = (0.40, -0.35)           # 2b: steady side wind, newtons (x, y)
-# TEST runs only: the motors and the sensor answer later than the practice drone, so gains that are
+# Task 2a TEST runs only: the motors and the sensor answer later than the practice drone, so gains that are
 # too aggressive start to wobble.
 TEST_DELAY = dict(motor_lag_s=0.14, latency_s=0.12)
 
@@ -78,11 +78,11 @@ class Task2bFull(Scenario):
     GUST_T = 40.0                 # seconds after takeoff
     GUST2_T = 62.0
     GUST_LEN = 4.0
-    GUST_N = (1.4, -1.0)          # newtons (x, y)
-    GUST2_N = (-1.5, 1.4)
+    GUST_N = (1.0, -0.7)          # newtons (x, y)
+    GUST2_N = (-1.0, 0.9)
 
     def config_overrides(self) -> dict:
-        return dict(thrust_scale=WEAK_MOTORS, breeze_x_n=BREEZE[0], breeze_y_n=BREEZE[1], **TEST_DELAY)
+        return dict(thrust_scale=WEAK_MOTORS, breeze_x_n=BREEZE[0], breeze_y_n=BREEZE[1])      # no extra delay: kept easy
 
     def __init__(self, stage: int = 3):
         """stage 1: tune X only (Y and Z helped).  stage 2: tune X, Y and Z.  stage 3: + two wind gusts."""

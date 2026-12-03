@@ -29,7 +29,7 @@ Press **Practice (fixed target)**, move the sliders, watch; **Restart** puts the
 Practice mode starts on the ground and is the textbook drone (no lag, delay, drag or battery sag): P alone keeps swinging, each bit of D damps
 it a little more, and the target never moves. **TEST run** is the real challenge (lag, noise, sag, package
 drop / gusts) and writes the result file. Gains from practice may need a little adjusting there.
-Tasks: `2a` altitude | `2b` position hold with two wind gusts (a bronze test run saves your gains for Task 3).
+Tasks: `2a` altitude | `2b` position hold with two wind gusts (a test run that does not crash saves your gains for Task 3).
 In `2b` there are separate sliders for X, Y and Z and one graph of the error (target - position) of all three. In 2b
 practice the helper holds any axis whose Kp is still 0, so students can tune one axis at a time.
 One-command alternative: `ros2 launch rescue_sim rescue.launch.py task:=2a`.
@@ -69,13 +69,16 @@ Sliders and gains files use tuning units: the controller gets ki = 0.4 x slider 
 are gentle to tune (`GAIN_SCALE` in `rescue_core/control.py`).
 Constant disturbances (weak motors in 2a, a side breeze in 2b) leave an offset that P and D cannot remove: I is needed.
 Closing the 3-D window or the tuner window ends all three programs.
-TEST runs use more motor lag and sensor delay than practice (`TEST_DELAY` in `rescue_core/scenarios.py`).
+Task 2a TEST runs use extra motor lag and sensor delay (`TEST_DELAY` in `rescue_core/scenarios.py`). Task 2b is kept
+easier: normal delay, and bronze needs 10 s of steady hover. X, Y and Z each have
+their own limits (`rescue_core/scoring.py`).
 
 Task 2 score (mentors): result files record the final gains and the time spent tuning. A script in the private
 `mentor/` folder scores them against the required gains, which are deliberately not in this repository.
 
 ## Task 3 (bonus)
-Unlocked by BRONZE in Task 2b (it saves `tasks/task3/saved_gains.json`). Students edit `tasks/task3/mission.py`
+Uses the student's Task 2b gains automatically (each test run that does not crash saves
+`tasks/task3/saved_gains.json`; bronze is not required). Students edit `tasks/task3/mission.py`
 (`plan_order`, `plan_route`, `mission(api)`) and run `python3 task3.py --level 1..5`. Levels 1-4 use a roomy battery;
 level 5 uses the tight limit. Mentors: `mentor/run_task3.py mission.py pid_controller.py saved_gains.json` re-runs a
 submission on a hidden arena; `results_table.py` includes the Task 3 columns.

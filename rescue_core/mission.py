@@ -6,7 +6,7 @@ Students write `mission(api)` using plain, blocking calls:
     api.fly_to_cell("E4", speed=1.0, hold=2.0)     # returns when the drone has arrived
     api.land()
 
-The drone is flown by THEIR Task 2b x/y controllers + gains (the provided helper holds the height).
+The drone is flown by THEIR Task 2b controllers + gains (x, y and, if given, z; otherwise the helper holds height).
 If anything ends the flight (crash, empty battery, time limit) the API raises `MissionOver` and the
 run stops - students do not need to check for it.  No points are computed; see `mission_metrics`.
 """
@@ -108,11 +108,16 @@ class MissionAPI:
         meas = (m.x, m.y, m.z)
         sim.set_command(armed=not self.landed)
         tx, ty, tz = self.carrot
-        oz = self.assist.z.update(tz, meas[2], DT)
+        if "z" in self.controllers and not self.landed:      # the student's own height gains
+            if self.k == 0:
+                self.controllers["z"].reset()
+            oz = max(-OUT_LIMIT, min(OUT_LIMIT, float(self.controllers["z"].update(tz, meas[2], DT))))
+        else:
+            oz = self.assist.z.update(tz, meas[2], DT)
         if m.z >= ACTIVE_Z and not self.landed:
             if not self._student_active:
-                for c in self.controllers.values():
-                    if hasattr(c, "reset"):
+                for ax, c in self.controllers.items():
+                    if ax != "z" and hasattr(c, "reset"):
                         c.reset()
                 self._student_active = True
             ox = float(self.controllers["x"].update(tx, meas[0], DT))

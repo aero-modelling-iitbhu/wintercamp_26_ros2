@@ -272,11 +272,11 @@ class SimNode(Node):
         path = write_result(name_task, res, name=self.get_parameter("student_name").value or None,
                             files=files, out_dir=self.results_dir or None)
         self.get_logger().info(f"RESULT FILE written: {path}  (send it with your screen recording)")
-        if self.task == "2b" and m.get("bronze") and {"x", "y"} <= set(self.gains):
+        if self.task == "2b" and not m.get("crashed") and m.get("took_off") and {"x", "y"} <= set(self.gains):
             gp = os.path.join(ROOT, "tasks", "task3", "saved_gains.json")
             with open(gp, "w") as f:
-                json.dump({ax: self.gains[ax] for ax in ("x", "y")}, f, indent=2)
-            self.get_logger().info("BRONZE! Your x/y gains are saved for Task 3.")
+                json.dump({ax: self.gains[ax] for ax in axes if ax in self.gains}, f, indent=2)
+            self.get_logger().info("Your gains are saved: Task 3 will use them automatically.")
         self.say("Run finished" + (" (crashed)" if ses.sim.crashed else "") + ". Press Practice or Restart.")
         self._set_end_state("crashed" if ses.sim.crashed else "finished")
 

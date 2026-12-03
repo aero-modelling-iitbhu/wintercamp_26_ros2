@@ -11,9 +11,10 @@ STAGES
     stage 3:  two wind gusts while holding the point
 
 PASS LEVELS (stage 3)
-    BRONZE  hold the point within 0.15 m for 20 s             <- needed for Task 3 (bonus)
-    SILVER  after the first gust, be back within 0.2 m in 4 s
-    GOLD    never pushed more than 0.80 m by a gust, and within 0.15 m again 5 s after the second one
+    BRONZE  hold all axes for 10 s within  X 0.25, Y 0.30, Z 0.15 m   
+    SILVER  6 s after the first gust, back within  X 0.30, Y 0.35, Z 0.20 m
+    GOLD    gusts never push more than  X 0.90, Y 0.80, Z 0.40 m, and 5 s after the second
+            one it stays within  X 0.22, Y 0.27, Z 0.12 m
 
     python3 task2b.py --stage 1       # edit gains_2b.json between runs
 
@@ -61,9 +62,9 @@ def main():
         path = write_result("2b", {"stage": 3, "gains": g, "metrics": m},
                             files={"pid_controller.py": args.controller})
         print(f"  RESULT FILE written: {path}\n  Send it to the mentors together with your screen recording.")
-    if m.get("bronze") and args.stage == 3:
-        json.dump({ax: g[ax] for ax in ("x", "y")}, open(os.path.join(HERE, "..", "task3", "saved_gains.json"), "w"), indent=2)
-        print("\n  Bronze reached - your gains were saved for Task 3.")
+    if args.stage == 3 and m.get("took_off") and not m.get("crashed"):
+        json.dump(g, open(os.path.join(HERE, "..", "task3", "saved_gains.json"), "w"), indent=2)
+        print("\n  Your gains were saved: Task 3 will use them automatically.")
     print("\n  plot saved: task2b_plot.png")
 
 

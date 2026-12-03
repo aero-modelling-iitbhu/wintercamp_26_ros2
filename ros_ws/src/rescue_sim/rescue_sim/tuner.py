@@ -183,10 +183,11 @@ def main():
         lines["target"], = ax1.plot([], [], "--", label="z target")
         ax1.set_ylabel("position (m)")
     else:                                                    # one graph for all axes: zero stays in the middle
-        ax1.axhspan(-BRONZE_BAND, BRONZE_BAND, color="#2ecc71", alpha=.12, label=f"within {BRONZE_BAND} m")
         ax1.axhline(0.0, color="black", linewidth=1, linestyle="--")
         for a, colour in colours.items():
-            lines[a], = ax1.plot([], [], color=colour, label=f"{a} error")
+            lines[a], = ax1.plot([], [], color=colour, label=f"{a} error (bronze: \u00b1{BRONZE_BAND[a]} m)")
+            for edge in (-BRONZE_BAND[a], BRONZE_BAND[a]):   # each axis has its own limit, dotted in its colour
+                ax1.axhline(edge, color=colour, linewidth=.8, linestyle=":")
         ax1.set_ylabel("error = target - position (m)")
     ax1.set_xlabel("time (s)"); ax1.grid(alpha=.3)
     ax1.legend(loc="upper right", fontsize=9)
