@@ -98,8 +98,8 @@ class ControllerNode(Node):
             if out == 0.0 and c.kp > 0 and abs(tgt[ax] - meas[ax]) > 0.2:
                 self._silent += 1
                 if self._silent == 100:                      # 2 s of nothing
-                    self.get_logger().warn("Kp is set but your controller outputs 0. Did you write the TODOs "
-                                           "in pid_controller.py (and save the file, then restart this node)?")
+                    self.get_logger().warn("Kp is set but the controller outputs 0. Has pid_controller.py been changed? "
+                                           "Restore it with: git checkout tasks/task2/pid_controller.py")
             p, i, d = getattr(c, "last_terms", (0.0, 0.0, 0.0))
             dbg = PIDDebug(axis=ax, error=float(tgt[ax] - meas[ax]), p=float(p), i=float(i), d=float(d), output=out)
             self.dbg.publish(dbg)

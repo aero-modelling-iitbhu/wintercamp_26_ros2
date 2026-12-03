@@ -4,22 +4,25 @@ An earthquake has hit a town. A drone must (1) find the survivors in a photo, (2
 itself steady, and (3) fly a rescue mission. MuJoCo physics + ROS 2 Humble, Ubuntu 22.04, no GPU needed.
 
 ## Setup (students)
+    git clone https://github.com/aero-modelling-iitbhu/wintercamp_26_ros2.git
+    cd wintercamp_26_ros2
     bash setup.sh
+    python3 set_name.py
 Then, in every terminal you use: `source env.sh` (from the repo folder).
 
 ## Tasks
 | Task | Where | Run |
 |---|---|---|
 | 1 Find the survivors (OpenCV) | `tasks/task1/task1.py` | `cd tasks/task1 && python3 check_task1.py` |
-| 2a Altitude PID | `tasks/task2/pid_controller.py`, `gains_2a.json` | `cd tasks/task2 && python3 task2a.py --stage 1` |
-| 2b X and Y PID | same controller, `gains_2b.json` | `python3 task2b.py --stage 1` |
+| 2a Altitude PID (tune only) | provided `tasks/task2/pid_controller.py` | `cd tasks/task2 && python3 task2a.py --stage 1` |
+| 2b X and Y PID (tune only) | same provided controller | `python3 task2b.py --stage 1` |
 | 3 (bonus) Rescue run | `tasks/task3/` | `cd tasks/task3 && python3 task3.py --level 1` |
 
 Live tuning with sliders and plots (ROS 2). Open three terminals; in each run `source ~/wintercamp_26_ros2/env.sh` first (use your clone's path).
-Write the three TODOs in `tasks/task2/pid_controller.py`, then (replace `2a` with `2b1`, `2b2` or `2b3`):
+The PID controller is provided; students only tune it. Use (replace `2a` with `2b1`, `2b2` or `2b3`):
 
     ros2 run rescue_sim sim_node --ros-args -p task:=2a -p viewer:=true     # terminal 1: simulator + 3-D window
-    ros2 run rescue_sim controller_node --ros-args -p task:=2a              # terminal 2: runs YOUR PIDController
+    ros2 run rescue_sim controller_node --ros-args -p task:=2a              # terminal 2: runs the PID controller
     ros2 run rescue_sim tuner --ros-args -p task:=2a                        # terminal 3: sliders + plots
 
 Press **Practice (fixed target)**, move the sliders, watch; **Restart** puts the drone back. No gains file to edit.
@@ -40,18 +43,19 @@ Grid convention (everywhere): columns A-L left to right, rows 1-12 top to bottom
 ## What students send
 Run `python3 set_name.py` once. A finished graded run writes a result file with the student's name in
 `results/` (`result_1_<name>.json`, `result_2a_<name>.json`, `result_2b_<name>.json`).
-Students send you: the result file(s), their code (`task1.py`, `pid_controller.py` + gains), and a screen recording.
+Students send you: the result file(s), their code for Tasks 1 and 3 (`task1.py`, `mission.py` + `saved_gains.json`), and a screen
+recording. Task 2 is tuning only, so no code is needed there.
 **There is no automatic scoring**: result files hold measurements only (found/missed survivors, overshoot,
 settling time, steady-state error, bronze/silver/gold criteria met). Mentors grade by hand.
 
 ## Mentors
     python3 mentor/make_task1_assets.py --hidden        # practice images + hidden image (mentor/private/, keep private)
     python3 mentor/results_table.py submitted/ > table.csv                 # all students' measurements in one table
-    python3 mentor/verify_result.py result_2a_NAME.json NAME/pid_controller.py   # checksum + deterministic re-run
+    python3 mentor/verify_result.py result_2a_NAME.json tasks/task2/pid_controller.py   # checksum + deterministic re-run
     python3 mentor/run_task1_hidden.py NAME/task1.py                       # what their code finds on the hidden image
-    python3 mentor/run_task2_reference.py 2a|2b NAME/pid_controller.py NAME/gains_2x.json   # fly it with hidden noise seed
+    python3 mentor/run_task2_reference.py 2a|2b tasks/task2/pid_controller.py NAME/gains_2x.json   # fly gains on a hidden noise seed
 A result file has a checksum, but students can read the code, so it only catches casual edits. `verify_result.py`
-re-runs the submitted controller and gains; flights are deterministic, so genuine numbers reproduce exactly.
+re-runs the recorded gains. Command-line runs reproduce exactly; live tuner runs differ slightly (ROS timing).
 The screen recording is the second check. Change `HIDDEN_SEED` / `RESCUE_HIDDEN_SEED` / `RESCUE_NOISE_SEED` before the camp.
 
 ## Flight model (for mentors)

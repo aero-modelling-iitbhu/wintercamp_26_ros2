@@ -57,7 +57,7 @@ class TunerNode(Node):
         if self.status == "flying" and now - self.last_debug > 3.0:
             return "No controller is answering.\nStart controller_node (terminal 2)."
         if self.zero_ticks > 50:
-            return "Your controller outputs 0.\nWrite the TODOs in pid_controller.py,\nsave, restart controller_node."
+            return "The controller outputs 0.\npid_controller.py seems to be changed:\nrun  git checkout tasks/task2/pid_controller.py"
         return ""
 
     def on_state(self, s):

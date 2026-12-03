@@ -2,7 +2,7 @@
 TASK 3 (BONUS) - RESCUE RUN                  Aeromodelling Club IIT BHU
 
 You write the MISSION: make the drone find its way to every survivor and come home.
-The drone flies with YOUR Task 2b x/y controller and gains (saved when you reached bronze).
+The drone flies with the PID controller and YOUR Task 2b x/y gains (saved when you reached bronze).
 You never touch the controller here - you only decide WHERE to go and in WHAT ORDER.
 
 The rules

@@ -1,63 +1,59 @@
 """
 PID CONTROLLER                          Aeromodelling Club IIT BHU
 
-You write this ONE class.  Task 2a uses it for altitude (z).  Task 2b reuses
-the same class for x and y (each axis gets its own gains).
+This controller is PROVIDED and complete - you do not need to edit it.  Your job is to TUNE it.
+Read it, though: it is only a few lines, and it is exactly what the three sliders control.
 
-How the drone is commanded:  the sim adds your output to 1500 (neutral).
+Task 2a uses it for altitude (z).  Task 2b uses the same class for x and y (each axis gets its own gains).
+
+How the drone is commanded:  the sim adds the output to 1500 (neutral).
     z : output  > 0  -> more thrust -> drone climbs
     x : output  > 0  -> drone accelerates toward +x
     y : output  > 0  -> drone accelerates toward +y
-(No sign tricks: positive output always moves the drone in the positive direction.)
 
 THE THREE TERMS
    error = target - measured
    P  (proportional): push in proportion to how far away you are.
    I  (integral):     add up the error over time - remembers a constant push
-                       (a heavier drone, a drained battery, a steady wind).
+                      (weak motors, a package on board, a drained battery, a steady wind).
    D  (derivative):   react to how FAST the error changes - the "brake".
-
-Write the three TODOs, then tune with the tuner (see README).
 """
 
 
 class PIDController:
     def __init__(self):
-        # Gains are set for you by the tuner / gains file.  Don't hard-code them here.
+        # Gains are set by the tuner sliders / gains file.
         self.kp = 0.0
         self.ki = 0.0
         self.kd = 0.0
-
-        self.integral = 0.0          # running sum of error * dt
-        self.prev_error = None       # error from the previous tick
-        self.integral_limit = 150.0  # TODO 2 uses this (see below)
-
-        self.last_terms = (0.0, 0.0, 0.0)   # (P, I, D) contributions - shown in the plots
+        self.integral_limit = 150.0  # the most the I term may push (stops "integral windup")
+        self.reset()
 
     def reset(self):
-        self.integral = 0.0
-        self.prev_error = None
+        self.integral = 0.0          # running sum of error * dt
+        self.prev_error = None       # error from the previous tick
+        self.d_smooth = 0.0          # smoothed rate of change of the error
+        self.last_terms = (0.0, 0.0, 0.0)
 
     def update(self, target, measured, dt):
-        """Called 50 times per second.  Return the control output (rc units)."""
+        """Called 50 times per second.  Returns the control output (rc units)."""
         error = target - measured
 
-        # TODO 1 - P term:   p = kp * error
-        p = 0.0
+        # P: proportional to the error now
+        p = self.kp * error
 
-        # TODO 2 - I term:   add error*dt to self.integral, then  i = ki * self.integral.
-        #   WATCH OUT for "integral windup": if the error stays large for a while (for
-        #   example while climbing from the ground) the integral grows huge and causes a
-        #   big overshoot later.  Clamp self.integral so that ki*integral stays within
-        #   +- self.integral_limit.   (Hint: if self.ki > 0, limit = integral_limit / ki.)
-        i = 0.0
+        # I: the error added up over time, clamped so it cannot grow without limit
+        self.integral += error * dt
+        if self.ki > 0:
+            limit = self.integral_limit / self.ki
+            self.integral = max(-limit, min(limit, self.integral))
+        i = self.ki * self.integral
 
-        # TODO 3 - D term:   d = kd * (error - prev_error) / dt.
-        #   On the very first call prev_error is None - treat the derivative as 0.
-        #   Don't forget to store prev_error for the next call!
-        #   Later (worksheet): the sensor is noisy and D amplifies noise.  How could
-        #   you smooth it?  (Hint: blend the new derivative with the previous one.)
-        d = 0.0
+        # D: how fast the error is changing (smoothed, because the sensor is a little noisy)
+        rate = 0.0 if self.prev_error is None else (error - self.prev_error) / dt
+        self.prev_error = error
+        self.d_smooth += 0.3 * (rate - self.d_smooth)
+        d = self.kd * self.d_smooth
 
         self.last_terms = (p, i, d)
         return p + i + d
