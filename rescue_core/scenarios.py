@@ -16,6 +16,11 @@ def training_layout() -> dict:
     return lay
 
 
+# Constant disturbances.  P and D alone settle OFF target because of these; only I can remove the offset.
+WEAK_MOTORS = 0.90               # 2a: the motors give 10 % less than "neutral throttle = hover" assumes
+BREEZE = (0.40, -0.35)           # 2b: steady side wind, newtons (x, y)
+
+
 class Scenario:
     name = "base"
     student_axes: tuple = ()
@@ -43,6 +48,9 @@ class Task2aAltitude(Scenario):
     PAYLOAD_T = 35.0
     PAYLOAD_KG = 0.10
 
+    def config_overrides(self) -> dict:
+        return dict(thrust_scale=WEAK_MOTORS)
+
     def target(self, t, state):
         x, y = state["home_xy"]
         return x, y, self.TARGET_Z
@@ -68,6 +76,9 @@ class Task2bFull(Scenario):
     GUST_LEN = 4.0
     GUST_N = (1.4, -1.0)          # newtons (x, y)
     GUST2_N = (-1.5, 1.4)
+
+    def config_overrides(self) -> dict:
+        return dict(breeze_x_n=BREEZE[0], breeze_y_n=BREEZE[1])
 
     def __init__(self, stage: int = 3):
         """stage 1: tune X only (Y helped).  stage 2: tune X and Y.  stage 3: + two wind gusts."""
@@ -129,7 +140,9 @@ class Practice(Scenario):
 
     def config_overrides(self) -> dict:
         # drag cancels the small destabilising effect of the 50 Hz control loop
-        return dict(motor_lag_s=0.0, latency_s=0.0, noise_xy_m=0.001, noise_z_m=0.001, sag_total=0.0,
+        extra = dict(thrust_scale=WEAK_MOTORS) if self.task == "2a" else \
+            dict(breeze_x_n=BREEZE[0], breeze_y_n=BREEZE[1])
+        return dict(**extra, motor_lag_s=0.0, latency_s=0.0, noise_xy_m=0.001, noise_z_m=0.001, sag_total=0.0,
                     drag=PRACTICE_DRAG, ideal_attitude=True, battery_hover_rate=0.0, battery_speed_rate=0.0)
 
 

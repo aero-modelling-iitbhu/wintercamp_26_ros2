@@ -9,7 +9,7 @@ HOVER = 1500.0
 
 # Sliders and gains files use "tuning units".  I and D are deliberately made gentler than the raw numbers,
 # so that a small move of a slider has a small effect:   controller.ki = KI_SCALE * slider, etc.
-GAIN_SCALE = {"kp": 1.0, "ki": 0.4, "kd": 0.5}
+GAIN_SCALE = {"kp": 1.0, "ki": 0.4, "kd": 0.25}
 
 
 class PID:

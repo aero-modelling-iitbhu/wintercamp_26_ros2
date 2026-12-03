@@ -10,6 +10,8 @@ import os
 import rclpy
 from rclpy.node import Node
 
+from std_msgs.msg import String
+
 from rescue_msgs.msg import DroneState, PIDDebug, PIDGains, RCCommand
 from rescue_core.control import GAIN_SCALE
 from rescue_core.results import ROOT
@@ -41,10 +43,16 @@ class ControllerNode(Node):
         self.dbg = self.create_publisher(PIDDebug, "/pid/debug", 10)
         self.create_subscription(DroneState, "/drone/state", self.on_state, 10)
         self.create_subscription(PIDGains, "/pid/gains", self.on_gains, 10)
+        self.create_subscription(String, "/sim/event", self.on_event, 10)
         self._warned = False
         self._silent = 0                                    # ticks with gains set but zero output
         self.create_timer(3.0, self.check_alone)
         self.get_logger().info(f"controller_node ready: {self.axes} from {path}")
+
+    def on_event(self, msg):
+        if msg.data == "shutdown":
+            self.get_logger().info("a window of the session was closed - ending")
+            raise SystemExit
 
     def check_alone(self):
         n = self.count_publishers("/drone/rc_command")
@@ -109,7 +117,7 @@ def main():
     node = ControllerNode()
     try:
         rclpy.spin(node)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, SystemExit):
         pass
     finally:
         node.destroy_node()

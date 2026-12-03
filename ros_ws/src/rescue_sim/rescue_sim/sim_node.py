@@ -11,6 +11,7 @@ Parameters: task  ("2a" | "2b1" | "2b2" | "2b3"),  viewer (bool),  results_dir (
 """
 import json
 import os
+import sys
 import threading
 import time
 
@@ -50,6 +51,7 @@ class SimNode(Node):
         self.pub = self.create_publisher(DroneState, "/drone/state", 10)
         self.create_subscription(RCCommand, "/drone/rc_command", self.on_cmd, 10)
         self.create_subscription(String, "/sim/event", self.on_event, 10)
+        self.pub_event = self.create_publisher(String, "/sim/event", 10)
         self.create_subscription(PIDGains, "/pid/gains", self.on_gains, 10)
         self.gains = {}                                       # latest effective gains per axis (what the controller used)
         self.latest = {"x": 0.0, "y": 0.0, "z": 0.0}
@@ -99,10 +101,7 @@ class SimNode(Node):
 
     def _show(self):
         v = self.viewer
-        if v is None:
-            return
-        if not v.is_running():                                   # window closed by the user
-            self.viewer = None
+        if v is None or not v.is_running():
             return
         with v.lock():
             self._vdata.qpos[:] = self.ses.sim.data.qpos
@@ -118,8 +117,22 @@ class SimNode(Node):
                               "ki": float(g.ki) if g.stage >= 3 else 0.0,
                               "kd": float(g.kd) if g.stage >= 2 else 0.0}
 
+    def end_session(self, reason, tell_others):
+        """A window was closed: stop this program (and, if it was our window, the others too)."""
+        self.get_logger().info(f"{reason} - ending the session")
+        if tell_others:
+            self.pub_event.publish(String(data="shutdown"))
+            time.sleep(0.5)
+        if self.viewer is not None and self.viewer.is_running():
+            self.viewer.close()
+            time.sleep(0.5)
+        sys.stdout.flush()
+        os._exit(0)
+
     def on_event(self, msg):
-        if msg.data == "start":
+        if msg.data == "shutdown":
+            self.end_session("a window of the session was closed", tell_others=False)
+        elif msg.data == "start":
             if not self.started:
                 self.started = True
                 self.get_logger().info("run started")
@@ -134,6 +147,8 @@ class SimNode(Node):
 
     # ------------------------------------------------------------------- tick
     def tick(self):
+        if self.viewer is not None and not self.viewer.is_running():
+            self.end_session("the 3-D window was closed", tell_others=True)
         ses = self.ses
         if ses.finished:
             if not self.done:

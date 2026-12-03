@@ -59,9 +59,11 @@ The drone has a built-in attitude stabiliser (angle mode): roll/pitch commands (
 are angle setpoints and throttle is thrust. Students tune only the position loops. Positive output always
 moves the drone in the positive axis direction. Imperfections: 0.1 s motor lag, 0.06 s sensor delay, noise,
 battery sag (-8% thrust over 150 s), a 0.10 kg package drop (2a), two wind gusts (2b). Targets are fixed.
-Sliders and gains files use tuning units: the controller gets ki = 0.4 x slider and kd = 0.5 x slider, so I and D
+Sliders and gains files use tuning units: the controller gets ki = 0.4 x slider and kd = 0.25 x slider, so I and D
 are gentle to tune (`GAIN_SCALE` in `rescue_core/control.py`).
-Reference gains (slider units): 2a Kp 250 / Ki 75 / Kd 400 (overshoot ~14%); 2b Kp 400 / Ki 40 / Kd 600 (gold).
+Constant disturbances (weak motors in 2a, a side breeze in 2b) leave an offset that P and D cannot remove: I is needed.
+Closing the 3-D window or the tuner window ends all three programs.
+Reference gains (slider units): 2a Kp 300 / Ki 100 / Kd 900 (overshoot ~5%); 2b Kp 400 / Ki 50 / Kd 1000 (gold).
 
 ## Task 3 (bonus)
 Unlocked by BRONZE in Task 2b (it saves `tasks/task3/saved_gains.json`). Students edit `tasks/task3/mission.py`

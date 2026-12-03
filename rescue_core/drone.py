@@ -35,6 +35,9 @@ class SimConfig:
     sag_total: float = 0.08            # thrust lost over `sag_time_s` (battery sag)
     sag_time_s: float = 150.0
     drag: float = 0.25                 # linear drag (N per m/s)
+    thrust_scale: float = 1.0          # < 1: motors weaker than "1500 = hover" assumes (steady height error)
+    breeze_x_n: float = 0.0            # constant side wind in newtons (steady x / y error)
+    breeze_y_n: float = 0.0
     battery_capacity: float = 100.0    # arbitrary units (Task 3 budget)
     battery_hover_rate: float = 0.35   # units / s while flying
     battery_speed_rate: float = 0.9    # extra units per (m/s)
@@ -146,7 +149,7 @@ class DroneSim:
         total_mass = DRONE_MASS + self.payload
         sag = 1.0 - cfg.sag_total * min(self.flight_t / cfg.sag_time_s, 1.0)
         thr = np.clip((self.cmd["throttle"] - 1000.0) / 500.0, 0.0, 2.0)
-        thrust_cmd = DRONE_MASS * G * thr * sag if armed else 0.0
+        thrust_cmd = DRONE_MASS * G * thr * sag * cfg.thrust_scale if armed else 0.0
         a = self.dt / (cfg.motor_lag_s + self.dt)
         self.thrust += a * (thrust_cmd - self.thrust)
 
@@ -166,7 +169,8 @@ class DroneSim:
 
         if cfg.ideal_attitude and armed:
             tau_body = np.zeros(3)
-        force = R[:, 2] * self.thrust + self.wind - cfg.drag * d.qvel[:3]
+        breeze = np.array([cfg.breeze_x_n, cfg.breeze_y_n, 0.0]) if armed and d.qpos[2] > 0.15 else 0.0
+        force = R[:, 2] * self.thrust + self.wind + breeze - cfg.drag * d.qvel[:3]
         d.xfrc_applied[self.bid, :3] = force
         d.xfrc_applied[self.bid, 3:] = R @ tau_body
         mujoco.mj_step(m, d)

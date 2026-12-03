@@ -3,7 +3,7 @@
 
 Sliders publish /pid/gains.  Stage selector: 1 = P only, 2 = P + D, 3 = P + I + D
 (locked sliders are greyed out).  Buttons: practice (fixed target), restart, test run, drop the package (2a).
-The plots show position vs target, and how much P, I and D each contribute.
+The plot shows position against the target.  Closing this window ends the whole session.
 """
 import os
 import signal
@@ -20,7 +20,7 @@ from std_msgs.msg import String
 
 from rescue_msgs.msg import DroneState, PIDDebug, PIDGains
 
-RANGES = {"kp": (0, 400), "ki": (0, 100), "kd": (0, 600)}
+RANGES = {"kp": (0, 400), "ki": (0, 100), "kd": (0, 1200)}
 CLUB = "Aeromodelling Club IIT BHU"
 
 
@@ -38,13 +38,14 @@ class TunerNode(Node):
         self.t = deque(maxlen=n)
         self.pos = {ax: deque(maxlen=n) for ax in "xyz"}
         self.tgt = {ax: deque(maxlen=n) for ax in "xyz"}
-        self.terms = {ax: {k: deque(maxlen=n) for k in "pid"} for ax in "xyz"}
         self.status = ""
         self.battery = 100.0
         self.last_state = 0.0                                # wall time of the last message from sim_node
         self.last_debug = 0.0                                # ... and from controller_node
         self.zero_ticks = 0                                  # controller silent although Kp is set
         self.kp = {}
+        self.shutdown_requested = False                      # another window of the session was closed
+        self.create_subscription(String, "/sim/event", self.on_event, 10)
 
     def problem(self):
         """A plain-language reason why nothing is happening, or ''."""
@@ -65,9 +66,6 @@ class TunerNode(Node):
         if self.t and s.time < self.t[-1]:                   # new run
             for d in (self.t, *self.pos.values(), *self.tgt.values()):
                 d.clear()
-            for ax in self.terms.values():
-                for d in ax.values():
-                    d.clear()
         self.t.append(s.time)
         for ax, v, tg in (("x", s.x, s.target_x), ("y", s.y, s.target_y), ("z", s.z, s.target_z)):
             self.pos[ax].append(v)
@@ -79,12 +77,14 @@ class TunerNode(Node):
         self.last_debug = time.time()
         silent = d.output == 0.0 and self.kp.get(d.axis, 0.0) > 0 and abs(d.error) > 0.2
         self.zero_ticks = self.zero_ticks + 1 if silent else 0
-        for k in "pid":
-            self.terms[d.axis][k].append(getattr(d, k))
 
     def send_gains(self, axis, kp, ki, kd, stage):
         self.kp[axis] = float(kp)
         self.pub_g.publish(PIDGains(axis=axis, kp=float(kp), ki=float(ki), kd=float(kd), stage=int(stage)))
+
+    def on_event(self, msg):
+        if msg.data == "shutdown":
+            self.shutdown_requested = True
 
     def event(self, name):
         self.pub_e.publish(String(data=name))
@@ -149,13 +149,23 @@ def main():
     info = ttk.Label(top, text="")
     info.pack(anchor="w", pady=8)
 
-    fig = Figure(figsize=(7.5, 6), dpi=100)
-    ax1, ax2 = fig.add_subplot(211), fig.add_subplot(212)
+    fig = Figure(figsize=(7.5, 5), dpi=100)
+    ax1 = fig.add_subplot(111)
     canvas = FigureCanvasTkAgg(fig, master=root)
     canvas.get_tk_widget().pack(side="right", fill="both", expand=True)
 
+    def close_window():                                      # the window's X button: end the whole session
+        node.event("shutdown")
+        time.sleep(0.4)
+        root.quit()
+
+    root.protocol("WM_DELETE_WINDOW", close_window)
+
     def redraw():
-        ax1.clear(); ax2.clear()
+        if node.shutdown_requested:
+            root.quit()
+            return
+        ax1.clear()
         t = list(node.t)                                     # snapshots: the ROS thread keeps appending
         if t:
             for a in node.axes:
@@ -163,21 +173,13 @@ def main():
                 m = min(len(t), len(pos), len(tgt))
                 ax1.plot(t[-m:], pos[-m:], label=f"{a} actual")
                 ax1.plot(t[-m:], tgt[-m:], "--", label=f"{a} target")
-            lead = node.axes[0]
-            terms = {k: list(node.terms[lead][k]) for k in "pid"}
-            n = min([len(t)] + [len(v) for v in terms.values()])
-            for k, name in zip("pid", ("P", "I", "D")):
-                if n:
-                    ax2.plot(t[-n:], terms[k][-n:], label=name)
-            ax1.legend(loc="upper left", fontsize=8)
-            ax2.legend(loc="upper left", fontsize=8, ncol=3)
+            ax1.legend(loc="upper left", fontsize=9)
         if t:                                                # steady scale: the target line must not seem to move
             targets = [v for a in node.axes for v in node.tgt[a]]
             values = [v for a in node.axes for v in node.pos[a]]
             if targets and values:
                 ax1.set_ylim(min(min(targets) - 1.2, min(values) - 0.1), max(max(targets) + 1.2, max(values) + 0.1))
-        ax1.set_ylabel("position (m)"); ax1.grid(alpha=.3)
-        ax2.set_ylabel(f"{node.axes[0]}: P, I, D contribution"); ax2.set_xlabel("time (s)"); ax2.grid(alpha=.3)
+        ax1.set_ylabel("position (m)"); ax1.set_xlabel("time (s)"); ax1.grid(alpha=.3)
         fig.tight_layout(); canvas.draw_idle()
         problem = node.problem()
         info.configure(text=problem or f"status: {node.status}\nbattery: {node.battery:.0f}%",

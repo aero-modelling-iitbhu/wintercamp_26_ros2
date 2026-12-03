@@ -13,8 +13,7 @@ STAGES  (unlock one gain at a time - see what each term does!)
     stage 3:  P + I + D         python3 task2a.py --stage 3
 
 Edit the numbers in gains_2a.json, run, read the feedback, look at task2a_plot.png.
-Plot rows:  (1) height vs target  (2) how much P, I and D each contribute
-            (3) the commands sent to the drone.
+The plot (task2a_plot.png) shows the height against the target.
 
 Before each run, say out loud what you EXPECT to happen, then compare.
 A stage 3 run that finishes writes your RESULT FILE (with your name) in results/.

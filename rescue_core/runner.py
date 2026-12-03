@@ -7,6 +7,8 @@ sim adds it to 1500).  Mentors use this same function to score submissions.
 """
 from __future__ import annotations
 
+from dataclasses import replace
+
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -54,7 +56,7 @@ class Session:
     def __init__(self, scenario, layout=None, config: SimConfig | None = None):
         self.scenario = scenario
         self.layout = layout or scenario.layout_fn()
-        self.sim = DroneSim(self.layout, config or SimConfig(**scenario.config_overrides()))
+        self.sim = DroneSim(self.layout, replace(config or SimConfig(), **scenario.config_overrides()))
         self.assist = Assist()
         self.state = {"home_xy": cell_to_xy(self.layout["home"]), "t_takeoff": None,
                       "event_log": [], "dropped": False}

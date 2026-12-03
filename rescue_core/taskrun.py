@@ -33,23 +33,13 @@ def save_plot(log, path, title, axis_names=("z",)):
     import matplotlib.pyplot as plt
     a = log.arrays()
     t = a["t"]
-    fig, axs = plt.subplots(3, 1, figsize=(10, 8), sharex=True)
+    fig, ax = plt.subplots(figsize=(10, 4.5))
     for name in axis_names:
         i = "xyz".index(name)
-        axs[0].plot(t, a["true"][:, i], label=f"{name} (actual)")
-        axs[0].plot(t, a["target"][:, i], "--", label=f"{name} (target)")
-    axs[0].set_ylabel("position (m)"); axs[0].legend(); axs[0].set_title(title); axs[0].grid(alpha=.3)
-    terms = np.array(log.terms) if len(log.terms) else np.zeros((len(t), 3))
-    for k, lab in enumerate(("P", "I", "D")):
-        axs[1].plot(t, terms[:, k], label=lab)
-    axs[1].plot(t, terms.sum(axis=1), "k", lw=1, label="P+I+D")
-    axs[1].set_ylabel("contribution (rc units)"); axs[1].legend(ncol=4); axs[1].grid(alpha=.3)
-    axs[2].plot(t, a["rc"][:, 2], label="throttle")
-    axs[2].plot(t, a["rc"][:, 1], label="pitch (x)")
-    axs[2].plot(t, a["rc"][:, 0], label="roll (y)")
-    axs[2].set_ylabel("command (1000..2000)"); axs[2].set_xlabel("time (s)"); axs[2].legend(ncol=3); axs[2].grid(alpha=.3)
+        ax.plot(t, a["true"][:, i], label=f"{name} (actual)")
+        ax.plot(t, a["target"][:, i], "--", label=f"{name} (target)")
+    ax.set_ylabel("position (m)"); ax.set_xlabel("time (s)"); ax.legend(); ax.set_title(title); ax.grid(alpha=.3)
     for ev in log.events:
-        for ax in axs:
-            ax.axvline(ev[0], color="r", alpha=.3)
-        axs[0].text(ev[0], axs[0].get_ylim()[1], " " + ev[1], color="r", va="top", fontsize=8)
+        ax.axvline(ev[0], color="r", alpha=.3)
+        ax.text(ev[0], ax.get_ylim()[1], " " + ev[1], color="r", va="top", fontsize=8)
     fig.tight_layout(); fig.savefig(path, dpi=110); plt.close(fig)
