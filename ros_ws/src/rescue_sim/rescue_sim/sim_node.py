@@ -52,6 +52,7 @@ class SimNode(Node):
         self.create_subscription(RCCommand, "/drone/rc_command", self.on_cmd, 10)
         self.create_subscription(String, "/sim/event", self.on_event, 10)
         self.pub_event = self.create_publisher(String, "/sim/event", 10)
+        self.pub_info = self.create_publisher(String, "/sim/info", 10)   # short messages shown in the tuner
         self.create_subscription(PIDGains, "/pid/gains", self.on_gains, 10)
         self.gains = {}                                       # latest effective gains per axis (what the controller used)
         self.latest = {"x": 0.0, "y": 0.0, "z": 0.0}
@@ -68,6 +69,8 @@ class SimNode(Node):
     def _new_session(self):
         self.ses = Session(Practice(self.task) if self.mode == "practice" else make_scenario(self.task))
         self.done = False
+        self.package = False
+        self.end_state = None
         self.latest = {"x": 0.0, "y": 0.0, "z": 0.0}
         self.get_logger().info(f"{self.mode} run started" if self.started else
                                "waiting: press 'Practice' or 'Test run' in the tuner")
@@ -142,8 +145,23 @@ class SimNode(Node):
             self.started = True
             self._new_session()
         elif msg.data == "payload":
-            self.ses.sim.drop_payload(0.10)
-            self.get_logger().info("package dropped on the drone (+0.10 kg)")
+            self.toggle_package()
+
+    def say(self, text):
+        self.get_logger().info(text)
+        self.pub_info.publish(String(data=text))
+
+    def toggle_package(self):
+        """Practice only: the button puts a 100 g package on the drone, and takes it off again."""
+        if not self.started or self.ses.finished:
+            self.say("The drone is not flying. Press Practice first, then add the package.")
+        elif self.mode != "practice":
+            self.say("The test run drops its own package at 35 s. The button works in Practice.")
+        else:
+            self.package = not self.package
+            self.ses.sim.drop_payload(0.10 if self.package else -0.10)
+            self.say("Package ON the drone (+100 g). Press again to remove it." if self.package
+                     else "Package removed.")
 
     # ------------------------------------------------------------------- tick
     def tick(self):
@@ -153,6 +171,8 @@ class SimNode(Node):
         if ses.finished:
             if not self.done:
                 self._finish()
+            self.pub.publish(self.end_state)                 # keep talking, or the tuner thinks we vanished
+            self._show()
             return
         m, tgt, active = ses.observe()
         if not self.started:
@@ -179,9 +199,7 @@ class SimNode(Node):
         if self.mode == "practice":
             why = f" ({ses.sim.crash_reason})" if ses.sim.crashed else ""
             self.get_logger().info(f"practice flight ended{why}. Press Restart to fly again.")
-            last = DroneState()
-            last.status = "crashed" if ses.sim.crashed else "finished"
-            self.pub.publish(last)
+            self._set_end_state("crashed" if ses.sim.crashed else "finished")
             return
         if self.task == "2a":
             m = metrics_task2a(ses.log, sc)
@@ -212,10 +230,14 @@ class SimNode(Node):
                 with open(gp, "w") as f:
                     json.dump({ax: self.gains[ax] for ax in ("x", "y")}, f, indent=2)
                 self.get_logger().info("BRONZE! Your x/y gains are saved for Task 3.")
-        self.get_logger().info("run finished. Press Restart to fly again.")
-        last = DroneState()
-        last.status = "finished"
-        self.pub.publish(last)
+        self.say("Run finished" + (" (crashed)" if ses.sim.crashed else "") + ". Press Practice or Restart.")
+        self._set_end_state("crashed" if ses.sim.crashed else "finished")
+
+    def _set_end_state(self, status):
+        p, _ = self.ses.sim.true_state()
+        s = DroneState()
+        s.status, s.x, s.y, s.z = status, float(p[0]), float(p[1]), float(p[2])
+        self.end_state = s
 
 
 def main():

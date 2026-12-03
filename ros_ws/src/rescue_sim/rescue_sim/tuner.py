@@ -46,11 +46,13 @@ class TunerNode(Node):
         self.kp = {}
         self.shutdown_requested = False                      # another window of the session was closed
         self.create_subscription(String, "/sim/event", self.on_event, 10)
+        self.message = ""                                    # last note from sim_node
+        self.create_subscription(String, "/sim/info", lambda m: setattr(self, "message", m.data), 10)
 
     def problem(self):
         """A plain-language reason why nothing is happening, or ''."""
         now = time.time()
-        if now - self.last_state > 3.0:
+        if now - self.last_state > 6.0:                   # a restart pauses data for a moment
             return "NO DATA from the simulator.\nIs sim_node (terminal 1) running?\nIf it is: Ctrl+C there, start it again."
         if self.status == "flying" and now - self.last_debug > 3.0:
             return "No controller is answering.\nStart controller_node (terminal 2)."
@@ -61,7 +63,10 @@ class TunerNode(Node):
     def on_state(self, s):
         self.last_state = time.time()
         if s.status != "flying":
-            self.status = s.status
+            self.zero_ticks = 0
+            self.status = {"waiting": "waiting: press Practice or TEST run",
+                           "finished": "run finished: press Practice or Restart",
+                           "crashed": "crashed: press Practice or Restart"}.get(s.status, s.status)
             return
         if self.t and s.time < self.t[-1]:                   # new run
             for d in (self.t, *self.pos.values(), *self.tgt.values()):
@@ -87,6 +92,8 @@ class TunerNode(Node):
             self.shutdown_requested = True
 
     def event(self, name):
+        if name in ("practice", "test", "reset"):
+            self.message = ""
         self.pub_e.publish(String(data=name))
 
 
@@ -145,8 +152,8 @@ def main():
     ttk.Button(top, text="TEST run (writes result file)",
                command=lambda: node.event("test")).pack(fill="x", pady=(10, 2))
     if node.task == "2a":
-        ttk.Button(top, text="Drop a 100 g package on the drone", command=lambda: node.event("payload")).pack(fill="x", pady=2)
-    info = ttk.Label(top, text="")
+        ttk.Button(top, text="Add / remove 100 g package (practice)", command=lambda: node.event("payload")).pack(fill="x", pady=2)
+    info = ttk.Label(top, text="", wraplength=290, justify="left")
     info.pack(anchor="w", pady=8)
 
     fig = Figure(figsize=(7.5, 5), dpi=100)
@@ -182,7 +189,7 @@ def main():
         ax1.set_ylabel("position (m)"); ax1.set_xlabel("time (s)"); ax1.grid(alpha=.3)
         fig.tight_layout(); canvas.draw_idle()
         problem = node.problem()
-        info.configure(text=problem or f"status: {node.status}\nbattery: {node.battery:.0f}%",
+        info.configure(text=problem or f"status: {node.status}\nbattery: {node.battery:.0f}%\n\n{node.message}",
                        foreground="#c0392b" if problem else "")
         root.after(150, redraw)
 

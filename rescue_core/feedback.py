@@ -16,9 +16,11 @@ def feedback_2a(m: dict, stage: int) -> list[str]:
                    "Also check that your integral isn't winding up (clamp it!).")
     if m["settle_time_step"] == float("inf") or m["settle_time_step"] > 10:
         out.append("It is slow to settle after takeoff (oscillating or creeping).")
+    if m["crashed"]:
+        return out[:1]
     if stage >= 3 and m["steady_error"] > 0.05:
         out.append(f"It sits {m['steady_error']*100:.0f} cm off target when it should be still. "
-                   "That's the job of I (the battery is sagging, so the hover point drifts).")
+                   "That's the job of I (weak motors and a sagging battery pull it down).")
     if stage < 3 and m["steady_error"] > 0.1:
         out.append("It sits off target. That is the steady-state error: stage 3 unlocks I to fix it.")
     if m["payload_recovery"] == float("inf") or m["payload_recovery"] > 10:
