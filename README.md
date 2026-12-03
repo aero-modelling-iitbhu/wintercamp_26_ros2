@@ -23,10 +23,10 @@ Write the three TODOs in `tasks/task2/pid_controller.py`, then (replace `2a` wit
     ros2 run rescue_sim tuner --ros-args -p task:=2a                        # terminal 3: sliders + plots
 
 Press **Practice (fixed target)**, move the sliders, watch; **Restart** puts the drone back. No gains file to edit.
-Practice mode is the textbook drone (no lag, delay, drag or battery sag): P alone keeps swinging, each bit of D damps
-it a little more, and the target never moves. **TEST run** is the real challenge (lag, noise, sag, target steps, package
-drop / gust) and writes the result file. Gains from practice may need a little adjusting there.
-Tasks: 2a altitude | 2b1 X only | 2b2 X and Y | 2b3 gust + square path (a bronze run saves your gains for Task 3).
+Practice mode starts on the ground and is the textbook drone (no lag, delay, drag or battery sag): P alone keeps swinging, each bit of D damps
+it a little more, and the target never moves. **TEST run** is the real challenge (lag, noise, sag, package
+drop / gusts) and writes the result file. Gains from practice may need a little adjusting there.
+Tasks: 2a altitude | 2b1 X only | 2b2 X and Y | 2b3 two wind gusts (a bronze run saves your gains for Task 3).
 One-command alternative: `ros2 launch rescue_sim rescue.launch.py task:=2a`.
 
 Grid convention (everywhere): columns A-L left to right, rows 1-12 top to bottom, e.g. `E4`.
@@ -58,8 +58,10 @@ The screen recording is the second check. Change `HIDDEN_SEED` / `RESCUE_HIDDEN_
 The drone has a built-in attitude stabiliser (angle mode): roll/pitch commands (1000-2000, 1500 neutral)
 are angle setpoints and throttle is thrust. Students tune only the position loops. Positive output always
 moves the drone in the positive axis direction. Imperfections: 0.1 s motor lag, 0.06 s sensor delay, noise,
-battery sag (-8% thrust over 150 s), a 0.10 kg package drop (2a), a gust and a square path (2b).
-Reference gains (mentor/): 2a Kp 200 / Ki 30 / Kd 150 (overshoot ~8%, settles in ~1 s); 2b Kp 300 / Ki 10 / Kd 250 (meets the gold criteria).
+battery sag (-8% thrust over 150 s), a 0.10 kg package drop (2a), two wind gusts (2b). Targets are fixed.
+Sliders and gains files use tuning units: the controller gets ki = 0.4 x slider and kd = 0.5 x slider, so I and D
+are gentle to tune (`GAIN_SCALE` in `rescue_core/control.py`).
+Reference gains (slider units): 2a Kp 250 / Ki 75 / Kd 400 (overshoot ~14%); 2b Kp 400 / Ki 40 / Kd 600 (gold).
 
 ## Task 3 (bonus)
 Unlocked by BRONZE in Task 2b (it saves `tasks/task3/saved_gains.json`). Students edit `tasks/task3/mission.py`

@@ -11,6 +11,7 @@ import rclpy
 from rclpy.node import Node
 
 from rescue_msgs.msg import DroneState, PIDDebug, PIDGains, RCCommand
+from rescue_core.control import GAIN_SCALE
 from rescue_core.results import ROOT
 from rescue_core.taskrun import load_class
 
@@ -56,9 +57,9 @@ class ControllerNode(Node):
             self.gains[g.axis] = (g.kp, g.ki, g.kd)
             self.stage[g.axis] = g.stage
             c = self.ctrl[g.axis]
-            c.kp = float(g.kp)
-            c.ki = float(g.ki) if g.stage >= 3 else 0.0
-            c.kd = float(g.kd) if g.stage >= 2 else 0.0
+            c.kp = float(g.kp) * GAIN_SCALE["kp"]
+            c.ki = float(g.ki) * GAIN_SCALE["ki"] if g.stage >= 3 else 0.0
+            c.kd = float(g.kd) * GAIN_SCALE["kd"] if g.stage >= 2 else 0.0
 
     def on_state(self, s):
         if s.status != "flying":

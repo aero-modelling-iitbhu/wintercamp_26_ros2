@@ -11,11 +11,11 @@ def feedback_2a(m: dict, stage: int) -> list[str]:
         out.append("It never settled at the first height. Is P too small (too lazy), or too big (it keeps swinging)?")
     elif m["reach_time_1"] > 8:
         out.append(f"It took {m['reach_time_1']:.1f} s to reach the first height. A bigger P pushes harder.")
-    if m["overshoot_pct"] > 15:
-        out.append(f"Overshoot {m['overshoot_pct']:.0f}% on the step. Too much P or too little D - D is the brake. "
+    if m["overshoot_pct"] > 20:
+        out.append(f"Overshoot {m['overshoot_pct']:.0f}% on takeoff. Too much P or too little D - D is the brake. "
                    "Also check that your integral isn't winding up (clamp it!).")
-    if m["settle_time_step"] == float("inf") or m["settle_time_step"] > 7:
-        out.append("It is slow to settle after the height step (oscillating or creeping).")
+    if m["settle_time_step"] == float("inf") or m["settle_time_step"] > 10:
+        out.append("It is slow to settle after takeoff (oscillating or creeping).")
     if stage >= 3 and m["steady_error"] > 0.05:
         out.append(f"It sits {m['steady_error']*100:.0f} cm off target when it should be still. "
                    "That's the job of I (the battery is sagging, so the hover point drifts).")
@@ -46,7 +46,8 @@ def feedback_2b(m: dict) -> list[str]:
             out.append("Silver not yet: after the gust it should be back within 0.3 m in 5 s "
                        f"(peak offset {m['gust_max_dev']:.2f} m). A stronger I and D help.")
         if m.get("gold"):
-            out.append("GOLD: it flew the square within 0.25 m of the path.")
-        elif "square_max_dev" in m and m.get("silver"):
-            out.append(f"Gold not yet: square path deviation {m['square_max_dev']:.2f} m (need <= 0.25 m).")
+            out.append("GOLD: both gusts barely moved it, and it settled tightly again.")
+        elif "final_hold_dev" in m and m.get("silver"):
+            out.append(f"Gold not yet: gust push-away {max(m['gust_max_dev'], m['gust2_max_dev']):.2f} m (need <= 0.80), "
+                       f"hover 5 s after the 2nd gust within {m['final_hold_dev']:.2f} m (need <= 0.15).")
     return out

@@ -2,8 +2,8 @@
 """
 TASK 2a - ALTITUDE PID                  Aeromodelling Club IIT BHU
 
-Tune the throttle (height) controller.  The drone must climb to 1.5 m, step up to
-2.5 m, come back to 1.5 m, and then cope with a package being dropped on it - while its
+Tune the throttle (height) controller.  The drone must take off to a fixed 1.5 m, hold it,
+and then cope with a package being dropped on it - while its
 battery slowly weakens, its motors respond with a small delay and its height sensor
 is a little noisy.
 

@@ -9,12 +9,12 @@ The altitude is held for you by the provided helper.
 STAGES
     stage 1:  tune X only         (Y is held by the helper)
     stage 2:  tune X and Y together (tilting costs lift and the sensor is noisy)
-    stage 3:  wind gust + a square flight path
+    stage 3:  two wind gusts while holding the point
 
 PASS LEVELS (stage 3)
     BRONZE  hold the point within 0.2 m for 20 s              <- needed for Task 3 (bonus)
     SILVER  after a gust, be back within 0.3 m in 5 s
-    GOLD    fly the square staying within 0.25 m of the path
+    GOLD    never pushed more than 0.8 m by a gust, and within 0.15 m again 5 s after the second one
 
     python3 task2b.py --stage 1       # edit gains_2b.json between runs
 
@@ -58,7 +58,7 @@ def main():
     print()
     for line in feedback_2b(m):
         print("  ->", line)
-    if args.stage == 3:                       # the graded run: gust + square path
+    if args.stage == 3:                       # the graded run: two gusts
         path = write_result("2b", {"stage": 3, "gains": g, "metrics": m},
                             files={"pid_controller.py": args.controller})
         print(f"  RESULT FILE written: {path}\n  Send it to the mentors together with your screen recording.")

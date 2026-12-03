@@ -20,7 +20,7 @@ from std_msgs.msg import String
 
 from rescue_msgs.msg import DroneState, PIDDebug, PIDGains
 
-RANGES = {"kp": (0, 400), "ki": (0, 100), "kd": (0, 300)}
+RANGES = {"kp": (0, 400), "ki": (0, 100), "kd": (0, 600)}
 CLUB = "Aeromodelling Club IIT BHU"
 
 
@@ -145,7 +145,7 @@ def main():
     ttk.Button(top, text="TEST run (writes result file)",
                command=lambda: node.event("test")).pack(fill="x", pady=(10, 2))
     if node.task == "2a":
-        ttk.Button(top, text="Drop the package now", command=lambda: node.event("payload")).pack(fill="x", pady=2)
+        ttk.Button(top, text="Drop a 100 g package on the drone", command=lambda: node.event("payload")).pack(fill="x", pady=2)
     info = ttk.Label(top, text="")
     info.pack(anchor="w", pady=8)
 

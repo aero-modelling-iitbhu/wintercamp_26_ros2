@@ -52,25 +52,27 @@ def metrics_task2a(log, scenario) -> dict:
     import numpy as np
     a = log.arrays()
     t, z = a["t"], a["true"][:, 2]
-    (_, z1), (ts2, z2), (ts3, _) = scenario.STEPS
-    tp = scenario.PAYLOAD_T
-    seg2 = (t >= ts2) & (t < ts3)
+    goal, tp = scenario.TARGET_Z, scenario.PAYLOAD_T
+    before = t < tp
     m = {}
     m["crashed"] = log.crashed
     m["crash_reason"] = log.crash_reason
     m["complete"] = bool(t[-1] >= scenario.duration - 0.1)
-    m["reach_time_1"] = _settle_time(t, z, z1, 0.0, ts2, band=0.15)
-    m["overshoot_pct"] = float(max(0.0, (z[seg2].max() - z2) / (z2 - z1) * 100.0)) if seg2.any() else 100.0
-    m["settle_time_step"] = _settle_time(t, z, z2, ts2, ts3)
-    last6 = (t >= ts3 - 6.0) & (t < ts3)
-    m["steady_error"] = float(np.abs(z[last6] - z2).mean()) if last6.any() else 9.9
+    m["reach_time_1"] = _settle_time(t, z, goal, 0.0, tp, band=0.15)
+    m["overshoot_pct"] = float(max(0.0, (z[before].max() - goal) / (goal - z[0]) * 100.0))
+    m["settle_time_step"] = _settle_time(t, z, goal, 0.0, tp)          # takeoff -> stays within 10 cm
+    last6 = (t >= tp - 6.0) & before
+    m["steady_error"] = float(np.abs(z[last6] - goal).mean()) if last6.any() else 9.9
     after = (t >= tp)
-    m["payload_sag"] = float(max(0.0, (z1 - z[after]).max())) if after.any() else 9.9
-    m["payload_recovery"] = _settle_time(t, z, z1, tp, scenario.duration)
+    m["payload_sag"] = float(max(0.0, (goal - z[after]).max())) if after.any() else 9.9
+    m["payload_recovery"] = _settle_time(t, z, goal, tp, scenario.duration)
     return m
 
 
 # ---------------------------------------------------------------- Task 2b
+GOLD_PEAK = 0.80     # m: largest push-away allowed in either gust
+GOLD_TAIL = 0.15     # m: how tight the hover must be 5 s after the second gust
+
 def _longest_run(mask, dt):
     best = cur = 0
     for v in mask:
@@ -95,24 +97,19 @@ def metrics_task2b(log, scenario) -> dict:
     if scenario.stage < 3:
         m["silver"] = m["gold"] = False
         return m
-    g_end = t0 + scenario.GUST_T + scenario.GUST_LEN
-    rec = (t >= g_end) & (t <= g_end + 5.0)
-    m["gust_max_dev"] = float(err[(t >= t0 + scenario.GUST_T) & (t <= g_end + 5.0)].max()) if rec.any() else 9.9
-    m["recovered_0.3_within_5s"] = bool(rec.any() and (err[rec] <= 0.3).any())
-    m["silver"] = m["bronze"] and m["recovered_0.3_within_5s"] and bool(t[-1] >= scenario.duration - 0.1)
-    # square path: distance from the nominal polyline
-    sq0 = t0 + scenario.SQUARE_T0
-    sq1 = sq0 + scenario.LEG_S * (len(scenario.SQUARE) - 1)
-    sel = (t >= sq0) & (t <= sq1)
-    pts = np.array(scenario.SQUARE)
-    dev = []
-    for xy in a["true"][sel][:, :2]:
-        d = 1e9
-        for p0, p1 in zip(pts[:-1], pts[1:]):
-            v = p1 - p0
-            f = np.clip(np.dot(xy - p0, v) / np.dot(v, v), 0, 1)
-            d = min(d, float(np.linalg.norm(xy - (p0 + f * v))))
-        dev.append(d)
-    m["square_max_dev"] = float(max(dev)) if dev else 9.9
-    m["gold"] = m["silver"] and m["square_max_dev"] <= 0.25 and bool(t[-1] >= sq1)
+    full = bool(t[-1] >= scenario.duration - 0.1)
+    def gust(start):
+        g0, g_end = t0 + start, t0 + start + scenario.GUST_LEN
+        during = (t >= g0) & (t <= g_end + 5.0)
+        after = (t >= g_end) & (t <= g_end + 5.0)
+        peak = float(err[during].max()) if after.any() else 9.9
+        return peak, after
+    m["gust_max_dev"], after1 = gust(scenario.GUST_T)
+    m["recovered_0.3_within_5s"] = bool(after1.any() and (err[after1] <= 0.3).any())
+    m["silver"] = m["bronze"] and m["recovered_0.3_within_5s"] and full
+    # gold: both gusts kept small, and back to a tight hover within 5 s of the second one
+    m["gust2_max_dev"], after2 = gust(scenario.GUST2_T)
+    tail = t >= t0 + scenario.GUST2_T + scenario.GUST_LEN + 5.0
+    m["final_hold_dev"] = float(err[tail].max()) if tail.any() else 9.9
+    m["gold"] = m["silver"] and max(m["gust_max_dev"], m["gust2_max_dev"]) <= GOLD_PEAK and m["final_hold_dev"] <= GOLD_TAIL
     return m

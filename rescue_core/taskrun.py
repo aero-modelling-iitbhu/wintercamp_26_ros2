@@ -7,6 +7,7 @@ import os
 
 import numpy as np
 
+from .control import GAIN_SCALE
 from .runner import run_scenario
 
 
@@ -20,9 +21,9 @@ def load_class(path, name="PIDController"):
 def make_controller(cls, gains, stage):
     """Apply stage locks: stage 1 = P only, stage 2 = P + D, stage 3 = P + I + D."""
     c = cls()
-    c.kp = float(gains["kp"])
-    c.ki = float(gains["ki"]) if stage >= 3 else 0.0
-    c.kd = float(gains["kd"]) if stage >= 2 else 0.0
+    c.kp = float(gains["kp"]) * GAIN_SCALE["kp"]
+    c.ki = float(gains["ki"]) * GAIN_SCALE["ki"] if stage >= 3 else 0.0
+    c.kd = float(gains["kd"]) * GAIN_SCALE["kd"] if stage >= 2 else 0.0
     return c
 
 

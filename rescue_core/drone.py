@@ -99,15 +99,6 @@ class DroneSim:
         if armed is not None:
             self.cmd["armed"] = bool(armed)
 
-    def start_flying(self, x, y, z):
-        """Put the drone in the air, level, at rest, with the motors already at hover (practice mode)."""
-        self.data.qpos[:3] = (x, y, z)
-        self.data.qvel[:] = 0.0
-        mujoco.mj_forward(self.model, self.data)
-        self.thrust = DRONE_MASS * G
-        self.cmd.update(throttle=1500.0, armed=True)
-        self._buf.extend([self._true_pos()] * self._buf.maxlen)
-
     # -------------------------------------------------------- disturbances
     def set_wind(self, wx=0.0, wy=0.0, wz=0.0):
         self.wind = np.array([wx, wy, wz], dtype=float)
