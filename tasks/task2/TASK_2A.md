@@ -161,9 +161,6 @@ So tune with a plan: change one slider at a time and read the hints. A later tes
 1. `result_2a_<your name>.json`
 2. a screen recording, in one take, that shows the terminals, the sliders with their values, and the whole test run.
 
-## Rules
-Tune your own gains. Do not edit the code or the result file. Mentors re-run submissions and watch the recordings.
-
 ## If something goes wrong
 | Problem | What to do |
 |---|---|

@@ -176,7 +176,3 @@ Change one thing at a time and compare the `route`, `flight time` and `battery l
 4. a screen recording of the run with `--viewer`
 
 Each run replaces the result file, so make your best run last.
-
-## Rules
-Write your own code. Do not change the other files, do not type the survivor or building cells into your code, and do
-not edit the result file.
