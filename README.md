@@ -46,7 +46,7 @@ Grid convention (everywhere): columns A-L left to right, rows 1-12 top to bottom
 Run `python3 set_name.py` once. A finished graded run writes a result file with the student's name in
 `results/` (`result_1_<name>.json`, `result_2a_<name>.json`, `result_2b_<name>.json`).
 Students send you: the result file(s), their code for Tasks 1 and 3 (`task1.py`, `mission.py` + `saved_gains.json`), and a screen
-recording. Task 2 is tuning only, so no code is needed there.
+recording for Tasks 2 and 3. Task 1 needs no recording. Task 2 is tuning only, so no code is needed there.
 Result files hold measurements (found/missed survivors, overshoot, settling time, steady-state error,
 bronze/silver/gold criteria met, and for Task 2 the gains and tuning time). Tasks 1 and 3 are graded by hand.
 

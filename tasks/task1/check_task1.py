@@ -5,8 +5,8 @@
     python3 check_task1.py practice/seed_11.png
 
 Shows what your code found on each practice image.  (There are no automatic points:
-mentors look at your result file, your code and your video, and also run your code on
-a hidden image.)
+mentors look at your result file and your code, and also run your code on a hidden
+image.)
 """
 import glob
 import importlib.util
@@ -59,7 +59,7 @@ def main():
         path = write_result("1", {"practice": per_image,
                                   "note": "practice images only - mentors also run your code on a hidden image"},
                             files={"task1.py": os.path.join(HERE, "task1.py")})
-        print(f"\nRESULT FILE written: {path}\nSend it to the mentors with your task1.py and a screen recording.")
+        print(f"\nRESULT FILE written: {path}\nSend it to the mentors with your task1.py.")
 
 
 if __name__ == "__main__":
