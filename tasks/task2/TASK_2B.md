@@ -163,10 +163,6 @@ number of practice and test runs. A later test run replaces your result file.
 ## What to submit
 1. `result_2b_<your name>.json`
 2. a screen recording, in one take, that shows the terminals, all the sliders with their values, and the whole test run.
-   While recording, answer in your own words:
-   - Which axis was hardest to tune, and why do you think so?
-   - What did I do against the breeze, and how can you see it in the graph?
-   - What happened during a gust, and which gain helped most?
 
 ## Rules
 Tune your own gains. Do not edit the code or the result file. Mentors re-run submissions and watch the recordings.

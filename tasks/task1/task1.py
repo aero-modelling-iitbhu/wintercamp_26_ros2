@@ -24,7 +24,7 @@ COMMANDS (run "source ~/wintercamp_26_ros2/env.sh" and "cd tasks/task1" first)
     python3 task1.py --debug practice/seed_11.png    save pictures of your masks
 
 USING AI?  You may ask it to explain things.  Ask about ONE function at a time, and do not move on until you
-can explain every line in your own words: your screen recording asks you to.  Code that you cannot explain
+understand every line.  Code that you do not understand
 is also code that you cannot fix when it fails on the hidden image.
 """
 import sys
@@ -183,11 +183,3 @@ if __name__ == "__main__":
         _debug(sys.argv[2])
     else:
         print(__doc__)
-
-# ===========================================================================
-# BEFORE YOU SUBMIT - can you answer these without looking anything up?
-#   1. What do the three numbers of an HSV pixel mean?
-#   2. Why does red need two ranges and yellow only one?
-#   3. How did you stop the ground being counted as a survivor?
-#   4. What does min_area protect you from?
-# ===========================================================================

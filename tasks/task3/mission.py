@@ -25,7 +25,7 @@ RUN
     python3 task3.py --level 1            (add --viewer to watch; open task3_path.png afterwards)
 
 USING AI?  You may ask it to explain things.  Ask about ONE stage at a time, try the idea on paper first, and
-make sure you can explain every line: your screen recording asks you to.
+make sure you understand every line before you move on.
 """
 from rescue_core.grid import cell_to_xy, make_cell, neighbours, parse_cell, xy_to_cell
 
@@ -156,12 +156,3 @@ def mission(api):
 
     # Delete this line as soon as you have written stage 1:
     raise NotImplementedError("TODO: mission")
-
-
-# ===========================================================================
-# BEFORE YOU SUBMIT - can you answer these in your own words?
-#   1. What does came_from store, and why do you walk it backwards?
-#   2. Why can't the drone fly in straight lines between survivors?
-#   3. How did you choose the visiting order?
-#   4. What did you change to save battery, and why did it help?
-# ===========================================================================

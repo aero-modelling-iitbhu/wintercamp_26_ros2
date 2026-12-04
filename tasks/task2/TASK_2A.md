@@ -160,10 +160,6 @@ So tune with a plan: change one slider at a time and read the hints. A later tes
 ## What to submit
 1. `result_2a_<your name>.json`
 2. a screen recording, in one take, that shows the terminals, the sliders with their values, and the whole test run.
-   While recording, answer in your own words:
-   - Why did the drone stay below the target with only P and D?
-   - What did I do when the package landed, and why could P and D not do it?
-   - What happened when one of your gains was too large?
 
 ## Rules
 Tune your own gains. Do not edit the code or the result file. Mentors re-run submissions and watch the recordings.

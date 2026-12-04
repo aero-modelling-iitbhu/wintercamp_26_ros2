@@ -111,10 +111,7 @@ photos.
 1. `task1.py`
 2. `result_1_<your name>.json`, found in the `results` folder. It is written when you run `python3 check_task1.py`
    on all the images.
-3. a screen recording in which you run the check and explain in your own words:
-   - Why did you use HSV instead of BGR?
-   - How did you separate yellow survivors from the ground?
-   - What did haze change, and how does your code cope with it?
+3. a screen recording in which you run the check
 
 ## Rules
 Write your own code. Do not hard-code answers. Do not edit the result file.

@@ -173,10 +173,7 @@ Change one thing at a time and compare the `route`, `flight time` and `battery l
 1. `mission.py`
 2. `result_3_<your name>.json` from the `results` folder, from your best `--level 5` run (or your highest level)
 3. `saved_gains.json` from `tasks/task3` (if it is missing, send your `result_2b` file)
-4. a screen recording of the run with `--viewer`, explaining in your own words:
-   - How does your route finder avoid the buildings?
-   - How did you choose the order of the survivors?
-   - What did you change to fit within the battery?
+4. a screen recording of the run with `--viewer`
 
 Each run replaces the result file, so make your best run last.
 
