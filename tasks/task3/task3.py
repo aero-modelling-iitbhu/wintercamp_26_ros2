@@ -14,9 +14,7 @@ the arena) and - if the mission ran to its end - a RESULT FILE with your name in
 Send the result file, your mission.py and a screen recording to the mentors.
 """
 import argparse
-import glob
 import importlib.util
-import json
 import os
 import sys
 
@@ -24,6 +22,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
 
 from rescue_core.arena import CAMP_SEED, generate_layout
+from rescue_core.gains import find_gains
 from rescue_core.mission import (CAPACITY_LIMIT, CAPACITY_PRACTICE, level_report, run_mission,
                                  save_path_png)
 from rescue_core.results import ROOT, write_result
@@ -35,26 +34,6 @@ def load_mission(path):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod.mission
-
-
-def find_gains(path=None):
-    """(gains, file they came from): saved_gains.json, else the newest result_2b file."""
-    if path is None:
-        path = os.path.join(HERE, "saved_gains.json")
-        if not os.path.exists(path):
-            found = [f for d in (ROOT, os.path.join(ROOT, "results"))
-                     for f in glob.glob(os.path.join(d, "result_2b_*.json"))]
-            if not found:
-                return None, None
-            path = max(found, key=os.path.getmtime)
-    if not os.path.exists(path):
-        return None, None
-    with open(path) as f:
-        data = json.load(f)
-    data = data.get("gains", data)                      # a result file keeps them under "gains"
-    if not {"x", "y"} <= set(data):
-        return None, None
-    return data, path
 
 
 def main():

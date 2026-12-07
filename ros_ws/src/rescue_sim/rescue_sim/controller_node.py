@@ -14,6 +14,7 @@ from std_msgs.msg import String
 
 from rescue_msgs.msg import DroneState, PIDDebug, PIDGains, RCCommand
 from rescue_core.control import GAIN_SCALE
+from rescue_core.gains import find_gains
 from rescue_core.results import ROOT
 from rescue_core.taskrun import load_class
 
@@ -47,7 +48,25 @@ class ControllerNode(Node):
         self._warned = False
         self._silent = 0                                    # ticks with gains set but zero output
         self.create_timer(3.0, self.check_alone)
+        if self.get_parameter("task").value == "3b":        # Task 3b: no tuner - use the gains from Task 2b
+            self.load_2b_gains()
         self.get_logger().info(f"controller_node ready: {self.axes} from {path}")
+
+    def load_2b_gains(self):
+        gains, source = find_gains()
+        if gains is None:
+            raise RuntimeError("No Task 2b gains found yet. Do a TEST run in Task 2b first "
+                               "(its gains are picked up automatically).")
+        self.get_logger().info(f"Using your Task 2b gains from {os.path.relpath(source, ROOT)}:")
+        for ax in self.axes:
+            g = gains.get(ax)
+            if g is None:
+                raise RuntimeError(f"your Task 2b gains have no '{ax}' entry")
+            c = self.ctrl[ax]
+            c.kp = float(g["kp"]) * GAIN_SCALE["kp"]
+            c.ki = float(g["ki"]) * GAIN_SCALE["ki"]
+            c.kd = float(g["kd"]) * GAIN_SCALE["kd"]
+            self.get_logger().info(f"  {ax}:  Kp {g['kp']:.0f}   Ki {g['ki']:.0f}   Kd {g['kd']:.0f}")
 
     def on_event(self, msg):
         if msg.data == "shutdown":

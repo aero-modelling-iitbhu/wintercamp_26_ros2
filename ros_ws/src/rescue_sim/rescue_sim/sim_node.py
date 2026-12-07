@@ -6,12 +6,19 @@ Topics:  publishes  /drone/state (rescue_msgs/DroneState)   50 Hz
                     /sim/event (std_msgs/String): "reset" | "payload"
                     /sim/event (std_msgs/String): "practice" | "test" | "start" | "reset" | "payload"
 Modes:  "practice" (default): fixed target, no surprises, no result file.   "test": the scripted run.
-Parameters: task  ("2a" | "2b"),  viewer (bool),  results_dir (str),
+Task 3b ("mission" mode): the simulator also judges the rescue mission.  Extra topics:
+         subscribes /mission/waypoint (rescue_msgs/Waypoint)  <- the student's mission_node
+         publishes  /mission/info (String, JSON, 1 Hz): home cell, no-fly cells, overhead photo file, battery
+                    /mission/rescued (String, JSON): one message per rescued survivor
+         Parameters for 3b: level (1-5, 5 = battery limit), seed (0 = the camp's Task 3b arena),
+                            hazy (bool, mentors: the hazy photo)
+Parameters: task  ("2a" | "2b" | "3b"),  viewer (bool),  results_dir (str),
             autostart (bool, default false: the run waits for the tuner's Start button)
 """
 import json
 import os
 import sys
+import tempfile
 import threading
 import time
 
@@ -21,11 +28,13 @@ import rclpy
 from rclpy.node import Node
 from std_msgs.msg import String
 
-from rescue_msgs.msg import DroneState, PIDGains, RCCommand
+from rescue_msgs.msg import DroneState, PIDGains, RCCommand, Waypoint
 from rescue_core.feedback import feedback_2a, feedback_2b, practice_hint
 from rescue_core.runner import DT, Session
 from rescue_core.scenarios import Practice, Task2aAltitude, Task2bFull
-from rescue_core.results import ROOT, write_result
+from rescue_core.live_mission import ARENA_3B_SEED, MissionScenario
+from rescue_core.mission import level_report, mission_metrics
+from rescue_core.results import ROOT, student_name, write_result
 from rescue_core.scoring import metrics_task2a, metrics_task2b
 from rescue_core.tuning_clock import TuningClock
 from rescue_core.visuals import DroneVisuals
@@ -48,6 +57,9 @@ class SimNode(Node):
         self.declare_parameter("mode", "practice")
         self.declare_parameter("autostart", False)
         self.declare_parameter("student_name", "")
+        self.declare_parameter("level", 1)                    # 3b only: 5 = limited battery
+        self.declare_parameter("seed", 0)                     # 3b only: 0 = the camp's Task 3b arena
+        self.declare_parameter("hazy", False)                 # 3b only: mentors, the hazy photo
         self.declare_parameter("controller_file", os.path.join(ROOT, "tasks", "task2", "pid_controller.py"))
         self.task = self.get_parameter("task").value
         self.results_dir = self.get_parameter("results_dir").value
@@ -65,6 +77,14 @@ class SimNode(Node):
         self.tuning_at_test = None
         self.mode = self.get_parameter("mode").value
         self.started = bool(self.get_parameter("autostart").value)
+        self.mission = self.task == "3b"
+        if self.mission:
+            self.mode = "mission"
+            self.started = False                              # the run begins with the first waypoint
+            self.create_subscription(Waypoint, "/mission/waypoint", self.on_waypoint, 10)
+            self.pub_rescued = self.create_publisher(String, "/mission/rescued", 10)
+            self.pub_mission = self.create_publisher(String, "/mission/info", 10)
+            self.create_timer(1.0, self.publish_info)
         self._new_session()
         if self.started:
             self._count_run()
@@ -75,15 +95,51 @@ class SimNode(Node):
 
     # ------------------------------------------------------------------ setup
     def _new_session(self):
-        self.ses = Session(Practice(self.task) if self.mode == "practice" else make_scenario(self.task))
+        if self.mission:
+            self._new_mission()
+        else:
+            self.ses = Session(Practice(self.task) if self.mode == "practice" else make_scenario(self.task))
         self.done = False
         self.package = False
         self.hint_from = 0.0                                  # practice hints: time of the last gain change
         self.hint_given = False
         self.end_state = None
         self.latest = {"x": 0.0, "y": 0.0, "z": 0.0}
-        self.get_logger().info(f"{self.mode} run started" if self.started else
-                               "waiting: press 'Practice' or 'Test run' in the tuner")
+        if not self.mission:
+            self.get_logger().info(f"{self.mode} run started" if self.started else
+                                   "waiting: press 'Practice' or 'Test run' in the tuner")
+
+    def _new_mission(self):
+        name = self.get_parameter("student_name").value or student_name(ask=False)
+        seed = int(self.get_parameter("seed").value) or ARENA_3B_SEED
+        self.mission_name = name
+        sc = MissionScenario(seed, level=int(self.get_parameter("level").value))
+        self.ses = Session(sc, sc.layout)
+        sc.bind(self.ses)
+        self.judge = sc
+        from rescue_core.render import render_arena
+        self.photo = os.path.join(tempfile.gettempdir(), f"rescue_3b_photo_{seed}.png")
+        render_arena(sc.layout, hidden=bool(self.get_parameter("hazy").value)).save(self.photo)
+        self.get_logger().info(f"Task 3b: arena {seed}, level {sc.level}, battery {sc.capacity:.0f} units. "
+                               f"Waiting for your mission_node's first waypoint.")
+
+    def publish_info(self):
+        if not self.mission or not hasattr(self, "judge"):
+            return
+        j = self.judge
+        info = {"home": j.home, "obstacles": j.obstacles, "photo": self.photo,
+                "capacity": j.capacity, "level": j.level}
+        if j.truth_used:
+            info["survivors_truth"] = j.survivors
+        self.pub_mission.publish(String(data=json.dumps(info)))
+
+    def on_waypoint(self, w):
+        if self.done:
+            return
+        if not self.started:
+            self.started = True
+            self.get_logger().info("first waypoint received: the mission clock is running")
+        self.judge.set_waypoint(w.x, w.y, w.z, w.speed)
 
     def _open_viewer(self):
         """Open the 3-D window in the background.  Opening it can hang on some machines, and that must
@@ -94,6 +150,8 @@ class SimNode(Node):
         hx, hy = self.ses.state["home_xy"]
         # a fixed camera close enough to see the drone; 2b needs a wider view for the sideways flight
         look, dist = ((hx, hy, 1.15), 3.2) if self.task == "2a" else ((hx - 0.5, hy - 0.5, 1.3), 5.2)
+        if self.mission:
+            look, dist = (0.0, 0.0, 0.3), 13.0               # the whole arena
 
         def opener():
             try:
@@ -181,6 +239,11 @@ class SimNode(Node):
                 self.started = True
                 self._count_run()
                 self.get_logger().info("run started")
+        elif msg.data == "truth" and self.mission:
+            self.judge.truth_used = True
+            self.say("truth mode: the survivors' cells are now in /mission/info (this is written in your result file)")
+        elif msg.data in ("practice", "test", "reset") and self.mission:
+            return                                            # tuner buttons do not apply to the mission
         elif msg.data in ("practice", "test", "reset"):
             if msg.data != "reset":
                 self.mode = msg.data
@@ -212,6 +275,8 @@ class SimNode(Node):
             self.end_session("the 3-D window was closed", tell_others=True)
         self.clock.tick()
         ses = self.ses
+        if self.mission and self.started and self.judge.done and not ses.finished:
+            ses.k = int(ses.scenario.duration / DT)              # the mission is over: stop the clock
         if ses.finished:
             if not self.done:
                 self._finish()
@@ -232,16 +297,72 @@ class SimNode(Node):
         s.x, s.y, s.z = float(m.x), float(m.y), float(m.z)
         s.target_x, s.target_y, s.target_z = (float(v) for v in tgt)
         s.battery, s.armed, s.crashed = float(m.battery), bool(m.armed), bool(m.crashed)
+        if self.mission:
+            s.battery = float(max(0.0, 100.0 * m.battery / self.judge.capacity))
         s.active_x, s.active_y, s.active_z = "x" in active, "y" in active, "z" in active
         s.status = "flying"
         self.pub.publish(s)
         ses.step(self.latest)
+        if self.mission:
+            self._report_events()
         if self.mode == "practice":
             self.practice_hints()
         self._show()
 
+    def _report_events(self):
+        j = self.judge
+        for text in j.new_events:
+            if text.startswith("RESCUED"):
+                r = j.rescue_log[-1]
+                self.say(f"{text}   ({len(j.rescued)}/{len(j.survivors)}, battery {j.battery_percent():.0f}%)")
+                self.pub_rescued.publish(String(data=json.dumps(r)))
+            elif text not in ("landed", "touchdown"):
+                self.say(text)
+        j.new_events.clear()
+
+    def _finish_mission(self):
+        j, ses = self.judge, self.ses
+        if ses.sim.crashed and not j.over:
+            j.over = f"crashed ({ses.sim.crash_reason})"
+            self.say(f"MISSION OVER: {j.over}")
+        self._report_events()
+        m = mission_metrics(j)
+        limit = j.level == 5
+        levels = level_report(m, limit)
+        self.say(f"rescued {m['rescued_count']}/{m['survivors_total']} (critical {m['critical_rescued']}/3)  "
+                 f"landed home: {'yes' if m['landed_home'] else 'no'}  battery left {m['battery_left_pct']}%")
+        for v in m["order_violations"]:
+            self.say("- ORDER: " + v)
+        if m["nofly_cells_entered"]:
+            self.say("- NO-FLY cells entered: " + ", ".join(m["nofly_cells_entered"]))
+        for lvl, text, ok in levels:
+            self.say(f"{'[x]' if ok else '[ ]'} level {lvl}: {text}")
+        from rescue_core.gains import find_gains
+        gains, src = find_gains()
+        res = {"level": j.level, "arena_seed": j.seed, "gains": gains, "metrics": m, "truth_used": j.truth_used,
+               "levels_met": {str(l): ok for l, _, ok in levels},
+               "path": [[round(v, 2) for v in row] for row in j.path[::25]]}
+        files = {}
+        node_file = os.path.join(ROOT, "tasks", "task3b", "mission_node.py")
+        if os.path.exists(node_file):
+            files["mission_node.py"] = node_file
+        if m["ended_early"] is None or m["rescued_count"] > 0:
+            path = write_result("3b", res, name=self.mission_name or None, files=files,
+                                out_dir=self.results_dir or None)
+            self.get_logger().info(f"RESULT FILE written: {path}  (send it with mission_node.py and your screen recording)")
+        try:
+            from rescue_core.mission import save_path_png
+            save_path_png(_PathView(j), os.path.join(self.results_dir or os.getcwd(), "task3b_path.png"), "Task 3b")
+            self.get_logger().info("picture of your flight: task3b_path.png")
+        except Exception as e:
+            self.get_logger().warn(f"could not draw task3b_path.png ({e})")
+        self._set_end_state("crashed" if ses.sim.crashed else "finished")
+
     def _finish(self):
         self.done = True
+        if self.mission:
+            self._finish_mission()
+            return
         ses = self.ses
         sc = ses.scenario
         if self.mode == "practice":
@@ -285,6 +406,12 @@ class SimNode(Node):
         s = DroneState()
         s.status, s.x, s.y, s.z = status, float(p[0]), float(p[1]), float(p[2])
         self.end_state = s
+
+
+class _PathView:
+    """What `save_path_png` needs from a mission (it was written for the headless MissionAPI)."""
+    def __init__(self, j):
+        self.layout, self.path, self.rescue_log, self.nofly = j.layout, j.path, j.rescue_log, j.nofly
 
 
 def main():

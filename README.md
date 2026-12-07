@@ -17,6 +17,7 @@ Then, in every terminal you use: `source env.sh` (from the repo folder).
 | 2a Altitude PID (tune only) | provided `tasks/task2/pid_controller.py` | `cd tasks/task2 && python3 task2a.py --stage 1` |
 | 2b X, Y and Z PID (tune only) | same provided controller | `python3 task2b.py --stage 1` |
 | 3 (bonus) Rescue run | `tasks/task3/` | `cd tasks/task3 && python3 task3.py --level 1` |
+| 3b (extra) Live rescue in ROS 2 | `tasks/task3b/` | 3 terminals: `sim_node -p task:=3b`, `controller_node -p task:=3b`, `python3 tasks/task3b/mission_node.py` |
 
 Live tuning with sliders and plots (ROS 2). Open three terminals; in each run `source ~/wintercamp_26_ros2/env.sh` first (use your clone's path).
 The PID controller is provided; students only tune it. Use (replace `2a` with `2b` for Task 2b):
@@ -75,6 +76,16 @@ their own limits (`rescue_core/scoring.py`).
 
 Task 2 score (mentors): result files record the final gains and the time spent tuning. A script in the private
 `mentor/` folder scores them against the required gains, which are deliberately not in this repository.
+
+## Task 3b (extra, optional)
+ROS 2 concepts for the whole week: `tasks/ROS2_BASICS.md`.
+Live version of Task 3 over ROS 2 topics. The student writes only `tasks/task3b/mission_node.py` (3 TODO blocks: publisher and
+subscriber, `send_waypoint`, the state machine). It reuses their own Task 1 `find_survivors`, Task 3 `plan_order` and
+`plan_route`, and Task 2b gains (found automatically by `controller_node -p task:=3b`). Everyone flies the same arena
+(`ARENA_3B_SEED` in `rescue_core/live_mission.py`, different from Task 3's); the judge runs inside `sim_node`, which writes
+`result_3b_<name>.json`. `-p level:=5` limits the battery (120 units); `-p truth:=true` on the node gives the survivors (recorded
+in the result). Mentors: `mentor/reference_mission_node.py` (built by `mentor/make_reference_node.py`) is the solved file;
+mark on a hidden arena with `-p seed:=<n> -p hazy:=true -p level:=5` on `sim_node`.
 
 ## Task 3 (bonus)
 Uses the student's Task 2b gains automatically (each test run that does not crash saves
