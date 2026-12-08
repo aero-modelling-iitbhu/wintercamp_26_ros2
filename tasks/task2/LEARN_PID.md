@@ -216,7 +216,9 @@ Open [pid_controller.py](pid_controller.py). It is the same idea as above, with 
 I push, and smoothing on D. You do not need to change it.
 
 ## Read or watch more
-- MATLAB Tech Talks, *Understanding PID Control* (videos by Brian Douglas)
+- MATLAB Tech Talks, *Understanding PID Control* (videos by Brian Douglas). Start with
+  [Part 1: What Is PID Control?](https://www.youtube.com/watch?v=aF_PLYw11K4). It builds the idea with very little maths.
+  The [whole playlist](https://www.youtube.com/playlist?list=PLn8PRpmsu08pQBgjxYFXSsODEF3Jqmm-y) goes further.
 - University of Michigan, *Control Tutorials: Introduction to PID Controller Design* (more mathematical)
 
 Now go to [Task 2a](TASK_2A.md).

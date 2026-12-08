@@ -283,6 +283,14 @@ To write vision code that survives this:
 - What is the difference between opening and closing?
 - Why do we check the area of a contour?
 
+## Watch
+Short videos on the same ideas (the examples may use other colours and pictures):
+- [How to choose HSV Color Range for Masking](https://www.youtube.com/watch?v=m5WkLhjLqLo): picking the limits (section 3)
+- [Detecting & Filtering Colors, OpenCV with Python (HSV)](https://www.youtube.com/watch?v=UrOUgEnFawk): HSV and `inRange`
+- [Retrieving the center and contour of an object with OpenCV](https://www.youtube.com/watch?v=bwhAtgSVTzU): contours and centres (section 5)
+
+Remember: red sits at **both ends** of the hue scale, so it may need two ranges.
+
 ## Read more
 - OpenCV Python tutorials, on the OpenCV documentation site: *Changing Colorspaces*, *Image Thresholding*,
   *Morphological Transformations*, *Contours*

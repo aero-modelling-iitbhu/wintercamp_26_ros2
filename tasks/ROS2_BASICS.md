@@ -269,6 +269,13 @@ your terminals), for example:
 | `source` | loads the ROS 2 environment into the terminal |
 | rclpy | the Python library for ROS 2 |
 
+## Watch
+- [Create a ROS2 Node with Python, ROS2 Humble Tutorial 6](https://www.youtube.com/watch?v=EnkW5L-nZRw): your first node (section 6)
+- [How to Create a ROS 2 Python Publisher and Subscriber](https://www.youtube.com/watch?v=Oz3LTRgRvtU): the same pattern as our example.
+  Some videos use other ROS 2 versions, so if a command fails, trust this sheet.
+- [ROS2 Tutorial, ROS2 Humble, 2h50 Crash Course](https://m.youtube.com/watch?v=Gg25GfA456o&pp=ygUJI2ZvY2Fscm9z): long. Watch
+  only the parts on nodes, topics, and the publisher and subscriber.
+
 ## Read more
 - The official tutorials: docs.ros.org, *ROS 2 Humble*, **Beginner: CLI tools** and **Beginner: Client libraries** (the
   publisher and subscriber tutorial is the same pattern as above)
