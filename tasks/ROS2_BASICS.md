@@ -146,45 +146,108 @@ You can publish a message from the terminal. This asks the 3b simulator to fly t
 ---
 
 ## 6. Writing a node in Python (Task 3b)
-You use **rclpy**, the Python library of ROS 2. Every node has the same skeleton.
+You use **rclpy**, the Python library of ROS 2. Here are two small nodes. One **publishes** a pretend altitude, and one
+**subscribes** to it and prints it. Read the comments: they say what every important line does.
 
+### The publisher: `altitude_publisher.py`
 ```python
-import rclpy
-from rclpy.node import Node
-from std_msgs.msg import String
+import rclpy                                   # the Python library of ROS 2
+from rclpy.node import Node                    # every node is built on this class
+from std_msgs.msg import Float64               # the MESSAGE TYPE: one decimal number (field name: data)
 
 
-class MyNode(Node):                                   # a node is a class that inherits from Node
+class AltitudePublisher(Node):                 # our node "is a" Node
+
     def __init__(self):
-        super().__init__("my_node")                   # the name of the node
-        # a PUBLISHER:   create_publisher( message type , topic , queue size )
-        self.pub = self.create_publisher(String, "/hello", 10)
-        # a SUBSCRIPTION: create_subscription( message type , topic , function to call , queue size )
-        self.create_subscription(String, "/hello", self.on_hello, 10)
-        # a TIMER: call a function again and again
-        self.create_timer(1.0, self.say_hello)        # once a second
+        super().__init__("altitude_publisher")             # the name of this node
 
-    def say_hello(self):
-        msg = String()                                # make a message
-        msg.data = "hi"                               # fill its fields
-        self.pub.publish(msg)                         # send it
+        # A PUBLISHER.  create_publisher( message type , topic name , queue size )
+        #   - the message type must match what the listeners expect
+        #   - "/altitude" is the topic: the channel we broadcast on
+        #   - 10 is the queue size: leave it
+        self.publisher = self.create_publisher(Float64, "/altitude", 10)
 
-    def on_hello(self, msg):                          # called for EVERY message that arrives
-        self.get_logger().info(f"heard: {msg.data}")  # print with the ROS logger
+        # A TIMER: call self.publish_altitude once every 1.0 seconds
+        self.timer = self.create_timer(1.0, self.publish_altitude)
+
+    def publish_altitude(self):
+        msg = Float64()                                     # 1. make an empty message
+        msg.data = 4.2                                      # 2. fill its field (a pretend altitude, in metres)
+        self.publisher.publish(msg)                         # 3. send it to everyone listening on /altitude
+        self.get_logger().info(f"Published: {msg.data}")    # print what we sent (the ROS way of printing)
 
 
 def main():
-    rclpy.init()                                      # start ROS
-    node = MyNode()
-    rclpy.spin(node)                                  # keep running, calling your functions as events arrive
-    rclpy.shutdown()
+    rclpy.init()                                # start ROS in this program
+    node = AltitudePublisher()                  # create our node
+    try:
+        rclpy.spin(node)                        # keep running; ROS calls our timer function when it is due
+    except KeyboardInterrupt:                   # Ctrl+C: stop quietly, without a long error message
+        pass
+    node.destroy_node()
+    if rclpy.ok():                              # Ctrl+C may already have shut ROS down
+        rclpy.shutdown()
 
 
-main()
+if __name__ == "__main__":
+    main()
 ```
 
-Save it as `hello.py`, run `python3 hello.py` in a terminal with `env.sh`, and in another terminal run
-`ros2 topic echo /hello`.
+### The subscriber: `altitude_subscriber.py`
+```python
+import rclpy
+from rclpy.node import Node
+from std_msgs.msg import Float64               # the SAME message type as the publisher uses
+
+
+class AltitudeSubscriber(Node):
+
+    def __init__(self):
+        super().__init__("altitude_subscriber")
+
+        # A SUBSCRIPTION.  create_subscription( message type , topic name , function to call , queue size )
+        #   - the type and the topic name must be EXACTLY the same as the publisher's: that is what connects them
+        #   - self.altitude_callback is the function ROS will call for every message that arrives
+        self.subscription = self.create_subscription(Float64, "/altitude", self.altitude_callback, 10)
+
+    def altitude_callback(self, msg):                       # a CALLBACK: you write it, ROS calls it
+        self.get_logger().info(f"Received: {msg.data}")     # msg.data is the number the publisher sent
+
+
+def main():
+    rclpy.init()
+    node = AltitudeSubscriber()
+    try:
+        rclpy.spin(node)                        # wait for messages; the callback runs whenever one arrives
+    except KeyboardInterrupt:
+        pass
+    node.destroy_node()
+    if rclpy.ok():                              # Ctrl+C may already have shut ROS down
+        rclpy.shutdown()
+
+
+if __name__ == "__main__":
+    main()
+```
+
+### Try it
+Save both files, then open **three terminals** and in each one run `source ~/wintercamp_26_ros2/env.sh`.
+
+    python3 altitude_subscriber.py        # terminal 1: it waits
+    python3 altitude_publisher.py         # terminal 2: numbers now appear in terminal 1
+    ros2 topic echo /altitude             # terminal 3: you can also listen from the command line
+
+Stop each one with **Ctrl+C**. Then try: change `4.2` to something else, or change the topic name in only **one** of the
+files and see what happens. (Nothing is received: the names must match.)
+
+### What connects the two programs
+Three things must be the same on both sides:
+
+| Same on both sides | In our example |
+|---|---|
+| the message type | `Float64` |
+| the topic name | `"/altitude"` |
+| the ROS domain (your terminals' environment) | `source env.sh` in each |
 
 ### The ideas in that code
 
@@ -198,9 +261,9 @@ Save it as `hello.py`, run `python3 hello.py` in a terminal with `env.sh`, and i
 | `get_logger().info("text")` | printing the ROS way (also `.warn`, `.error`) |
 | `msg.field = value` | fill a message; use `float(...)` for number fields |
 
-**Callbacks.** A function you write but ROS calls (like `on_hello`) is a **callback**. You never call it yourself. This is
-the big change from normal scripts: you do not write "do A, then B, then C". You write "**when** a message arrives, do
-this".
+**Callbacks.** A function you write but ROS calls (like `altitude_callback`) is a **callback**. You never call it yourself.
+This is the big change from normal scripts: you do not write "do A, then B, then C". You write "**when** a message arrives,
+do this".
 
 ### Time in simulation
 Use the time **inside the messages** (`s.time` in `DroneState`), not the computer's clock. The simulator may run a little
