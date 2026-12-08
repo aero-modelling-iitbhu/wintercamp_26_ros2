@@ -50,6 +50,27 @@ from rescue_core.grid import cell_to_xy, make_cell, neighbours, parse_cell, xy_t
 #     api.battery_percent()    api.time()    api.cell()    api.position()
 # Each fly command finishes ONLY WHEN THE DRONE HAS ARRIVED, so your lines run one after another.
 
+# ---------------------------------------------------------------------------
+# THE PRACTICE ARENA (the one in arena.png), written out so you can TEST plan_order and plan_route on your
+# own, without flying.  Example:
+#       python3 -c "from mission import *; print(plan_order(PRACTICE_SURVIVORS))"
+#       python3 -c "from mission import *; print(plan_route(PRACTICE_HOME, 'B4', PRACTICE_OBSTACLES))"
+#
+# DO NOT use these three names inside mission(api)!  The mission must read api.survivors, api.home and
+# api.obstacles: mentors will run your mission on a different arena, and hard-coded cells would fail there.
+# ---------------------------------------------------------------------------
+PRACTICE_HOME = "F7"
+PRACTICE_SURVIVORS = [
+    {"cell": "C9", "kind": "stable"},
+    {"cell": "B4", "kind": "critical"},
+    {"cell": "J11", "kind": "stable"},
+    {"cell": "G1", "kind": "critical"},
+    {"cell": "I6", "kind": "stable"},
+    {"cell": "F4", "kind": "critical"},
+    {"cell": "E12", "kind": "stable"},
+]
+PRACTICE_OBSTACLES = ["B1", "C4", "C5", "D8", "E4", "E6", "G2", "I12", "L8"]
+
 
 # ===========================================================================
 # STAGE 4 (levels 3 and 4) - in which order?

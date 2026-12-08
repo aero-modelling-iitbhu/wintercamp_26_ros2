@@ -155,7 +155,7 @@ Mentors score this task on two things:
 2. **How long you took to tune.** The clock starts when you first press **Practice** and runs while the simulator is
    open, until you press **TEST run** for the result you submit. Closing and reopening the programs does not reset it.
 
-So tune with a plan: change one slider at a time and read the hints. A later test run replaces your result file.
+So tune with a plan: change one slider at a time and read the hints. Your result file keeps a record of every test run (the gains you tried and what happened) and marks your best one, so do not delete it.
 
 ## What to submit
 1. `result_2a_<your name>.json`

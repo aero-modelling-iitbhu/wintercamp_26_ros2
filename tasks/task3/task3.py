@@ -22,9 +22,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
 
 from rescue_core.arena import CAMP_SEED, generate_layout
+from rescue_core.feedback import feedback_mission
 from rescue_core.gains import find_gains
 from rescue_core.mission import (CAPACITY_LIMIT, CAPACITY_PRACTICE, level_report, run_mission,
-                                 save_path_png)
+                                 run_summary, save_path_png)
 from rescue_core.results import ROOT, write_result
 from rescue_core.taskrun import load_class, make_controller
 
@@ -79,12 +80,23 @@ def main():
     print("\n  ---- levels ----")
     for lvl, text, ok in level_report(m, limit):
         print(f"  {'[x]' if ok else '[ ]'} level {lvl}: {text}")
+    print("\n  ---- hints ----")
+    for line in feedback_mission(m, args.level, api.survivors, api.path):
+        print("  * " + line)
     print("\n  picture of your flight: task3_path.png")
-    if not m["ended_early"] or m["rescued_count"] > 0:
-        path = write_result("3", {"level": args.level, "gains": gains, "metrics": m,
-                                  "levels_met": {str(l): ok for l, _, ok in level_report(m, limit)}},
-                            files={"mission.py": args.mission, "pid_controller.py": args.controller})
-        print(f"  RESULT FILE written: {path}\n  Send it to the mentors with mission.py and a screen recording.")
+    hints = feedback_mission(m, args.level, api.survivors, api.path)
+    levels = level_report(m, limit)
+    path = write_result("3", {"level": args.level, "arena_seed": args.seed, "gains": gains, "metrics": m,
+                              "levels_met": {str(l): ok for l, _, ok in levels},
+                              # the LAST run in detail (the history below has every run):
+                              "events": [[round(t, 1), text] for t, text in api.events],
+                              "nofly_entries": [[c, round(t, 1)] for c, t in api.nofly],
+                              "hints": hints,
+                              "path": [[round(v, 2) for v in row] for row in api.path[::25]]},
+                        files={"mission.py": args.mission, "pid_controller.py": args.controller},
+                        history_entry=run_summary(m, args.level, levels, hints, api.events))
+    print(f"  RESULT FILE written: {path}  (it keeps the history of all your runs)")
+    print("  Send it to the mentors with mission.py and a screen recording.")
 
 
 if __name__ == "__main__":

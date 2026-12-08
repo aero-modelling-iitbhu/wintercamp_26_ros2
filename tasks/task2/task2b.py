@@ -29,7 +29,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
 
-from rescue_core.feedback import feedback_2b
+from rescue_core.feedback import feedback_2b, run_summary_task2
 from rescue_core.results import write_result
 from rescue_core.runner import run_scenario
 from rescue_core.scenarios import Task2bFull
@@ -60,7 +60,8 @@ def main():
         print("  ->", line)
     if args.stage == 3:                       # the graded run: two gusts
         path = write_result("2b", {"stage": 3, "gains": g, "metrics": m},
-                            files={"pid_controller.py": args.controller})
+                            files={"pid_controller.py": args.controller},
+                            history_entry=run_summary_task2("2b", m, g, feedback_2b(m)))
         print(f"  RESULT FILE written: {path}\n  Send it to the mentors together with your screen recording.")
     if args.stage == 3 and m.get("took_off") and not m.get("crashed"):
         json.dump(g, open(os.path.join(HERE, "..", "task3", "saved_gains.json"), "w"), indent=2)

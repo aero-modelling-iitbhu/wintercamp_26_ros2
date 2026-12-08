@@ -16,6 +16,7 @@ Parameters: task  ("2a" | "2b" | "3b"),  viewer (bool),  results_dir (str),
             autostart (bool, default false: the run waits for the tuner's Start button)
 """
 import json
+import math
 import os
 import sys
 import tempfile
@@ -29,11 +30,11 @@ from rclpy.node import Node
 from std_msgs.msg import String
 
 from rescue_msgs.msg import DroneState, PIDGains, RCCommand, Waypoint
-from rescue_core.feedback import feedback_2a, feedback_2b, practice_hint
+from rescue_core.feedback import feedback_2a, feedback_2b, feedback_mission, practice_hint, run_summary_task2
 from rescue_core.runner import DT, Session
 from rescue_core.scenarios import Practice, Task2aAltitude, Task2bFull
 from rescue_core.live_mission import ARENA_3B_SEED, MissionScenario
-from rescue_core.mission import level_report, mission_metrics
+from rescue_core.mission import level_report, mission_metrics, run_summary
 from rescue_core.results import ROOT, student_name, write_result
 from rescue_core.scoring import metrics_task2a, metrics_task2b
 from rescue_core.tuning_clock import TuningClock
@@ -85,6 +86,8 @@ class SimNode(Node):
             self.pub_rescued = self.create_publisher(String, "/mission/rescued", 10)
             self.pub_mission = self.create_publisher(String, "/mission/info", 10)
             self.create_timer(1.0, self.publish_info)
+            self.create_timer(1.0, self.mission_watch)
+            self._hinted, self._idle_s, self._watch_bucket = set(), 0, -1
         self._new_session()
         if self.started:
             self._count_run()
@@ -139,7 +142,63 @@ class SimNode(Node):
         if not self.started:
             self.started = True
             self.get_logger().info("first waypoint received: the mission clock is running")
-        self.judge.set_waypoint(w.x, w.y, w.z, w.speed)
+        j = self.judge
+        j.set_waypoint(w.x, w.y, w.z, w.speed)
+        j.last_wp_t = self.ses.t
+        self._watch_bucket = -1
+        self._check_waypoint(w)
+
+    def _check_waypoint(self, w):
+        """Live hints about the waypoint itself (each is said once)."""
+        from rescue_core.grid import xy_to_cell
+        j = self.judge
+        cell = xy_to_cell(w.x, w.y)
+        if cell is None:
+            self._hint_once("outside", f"HINT: waypoint ({w.x:.1f}, {w.y:.1f}) is outside the arena. "
+                            "Cells are converted with cell_to_xy: did you mix up x and y?")
+        elif cell in j.obstacles:
+            self._hint_once("obst" + cell, f"HINT: you sent a waypoint INSIDE the no-fly cell {cell} (a building or ruin). "
+                            "Your route must go around it: check plan_route and the list of stops.")
+        if not 0.2 <= w.speed <= 2.0:
+            self._hint_once("speed", f"HINT: speed {w.speed:.2f} m/s is outside 0.2 to 2.0, so it was clamped to that range.")
+        if w.z > 3.0:
+            self._hint_once("zhigh", f"HINT: height {w.z:.1f} m is above the 3 m limit and was clamped.")
+        if w.z < 0.3 and j.survivors and len(j.rescued) < len(j.survivors):
+            self._hint_once("earlyland", "HINT: you asked the drone to land (z = 0) before every survivor was rescued. "
+                            "Land only after the last one, at the home pad.")
+
+    def _hint_once(self, key, text):
+        if key not in self._hinted:
+            self._hinted.add(key)
+            self.say(text)
+
+    def mission_watch(self):
+        """Live hints (terminal 1) when the mission seems stuck.  Called once per second."""
+        j = self.judge
+        if self.done:
+            return
+        if not self.started:
+            self._idle_s += 1
+            if self._idle_s in (15, 45) or (self._idle_s > 45 and self._idle_s % 60 == 0):
+                self.say("HINT: no waypoint has arrived yet. Is mission_node running in terminal 3? In another terminal "
+                         "try:  ros2 topic list   and   ros2 topic echo /mission/waypoint")
+            return
+        if j.landed:
+            return
+        quiet = self.ses.t - j.last_wp_t
+        px, py, _ = j.sim.true_state()[0]
+        near = math.hypot(px - j.wp[0], py - j.wp[1]) < 0.5
+        bucket = int((quiet - 25.0) // 30) if quiet >= 25.0 else -1       # one hint per 30 s of silence
+        if bucket < 0 or bucket == self._watch_bucket:
+            return
+        self._watch_bucket = bucket
+        if near:
+            self.say(f"HINT: the drone has been waiting for {quiet:.0f} s with no new waypoint. Is your state machine "
+                     "stuck (a condition that is never true, in GO or HOVER)? Compare with: "
+                     "ros2 topic echo /drone/state")
+        else:
+            self.say("HINT: the drone has not reached your last waypoint after 25 s. Is it too far for the speed, or "
+                     "is the drone swinging? Lower the speed or improve your 2b gains.")
 
     def _open_viewer(self):
         """Open the 3-D window in the background.  Opening it can hang on some machines, and that must
@@ -256,6 +315,10 @@ class SimNode(Node):
     def say(self, text):
         self.get_logger().info(text)
         self.pub_info.publish(String(data=text))
+        if self.mission and hasattr(self, "judge") and self.started:
+            j = self.judge
+            t = j.t_end if j.t_end is not None else self.ses.t              # the clock is jumped to the end when done
+            j.event_log.append((round(t, 1), text))                         # goes into the result file
 
     def toggle_package(self):
         """Practice only: the button puts a 100 g package on the drone, and takes it off again."""
@@ -337,19 +400,26 @@ class SimNode(Node):
             self.say("- NO-FLY cells entered: " + ", ".join(m["nofly_cells_entered"]))
         for lvl, text, ok in levels:
             self.say(f"{'[x]' if ok else '[ ]'} level {lvl}: {text}")
+        for line in feedback_mission(m, j.level, j.survivors, j.path, "task3b_path.png"):
+            self.say("HINT: " + line)
         from rescue_core.gains import find_gains
         gains, src = find_gains()
         res = {"level": j.level, "arena_seed": j.seed, "gains": gains, "metrics": m, "truth_used": j.truth_used,
                "levels_met": {str(l): ok for l, _, ok in levels},
+               "events": [list(e) for e in j.event_log],           # everything terminal 1 said, with the time
+               "nofly_entries": [[c, round(t, 1)] for c, t in j.nofly],
+               "hints": feedback_mission(m, j.level, j.survivors, j.path, "task3b_path.png"),
                "path": [[round(v, 2) for v in row] for row in j.path[::25]]}
         files = {}
         node_file = os.path.join(ROOT, "tasks", "task3b", "mission_node.py")
         if os.path.exists(node_file):
             files["mission_node.py"] = node_file
-        if m["ended_early"] is None or m["rescued_count"] > 0:
-            path = write_result("3b", res, name=self.mission_name or None, files=files,
-                                out_dir=self.results_dir or None)
-            self.get_logger().info(f"RESULT FILE written: {path}  (send it with mission_node.py and your screen recording)")
+        hints = res["hints"]
+        path = write_result("3b", res, name=self.mission_name or None, files=files,
+                            out_dir=self.results_dir or None,
+                            history_entry=run_summary(m, j.level, levels, hints, j.event_log))
+        self.get_logger().info(f"RESULT FILE written: {path}  (it keeps the history of all your runs; send it with "
+                               "mission_node.py and your screen recording)")
         try:
             from rescue_core.mission import save_path_png
             save_path_png(_PathView(j), os.path.join(self.results_dir or os.getcwd(), "task3b_path.png"), "Task 3b")
@@ -391,7 +461,8 @@ class SimNode(Node):
         res["gains"] = {ax: self.gains[ax] for ax in axes if ax in self.gains}
         res["tuning"] = self.tuning_at_test
         path = write_result(name_task, res, name=self.get_parameter("student_name").value or None,
-                            files=files, out_dir=self.results_dir or None)
+                            files=files, out_dir=self.results_dir or None,
+                            history_entry=run_summary_task2(name_task, m, res["gains"], msgs, res["tuning"]))
         self.get_logger().info(f"RESULT FILE written: {path}  (send it with your screen recording)")
         if self.task == "2b" and not m.get("crashed") and m.get("took_off") and {"x", "y"} <= set(self.gains):
             gp = os.path.join(ROOT, "tasks", "task3", "saved_gains.json")

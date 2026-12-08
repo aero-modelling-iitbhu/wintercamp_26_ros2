@@ -51,6 +51,8 @@ class MissionScenario(Scenario):
         self.landed = False
         self.over: str | None = None
         self.done = False
+        self.event_log: list[tuple[float, str]] = []   # (time, message): what terminal 1 said
+        self.last_wp_t = 0.0                           # sim time of the last waypoint from the student
         self.t_end = None                              # the time the mission ended
         self.truth_used = False
         self.new_events: list[str] = []                # messages for the terminal / the /mission/rescued topic

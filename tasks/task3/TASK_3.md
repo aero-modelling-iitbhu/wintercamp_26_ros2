@@ -58,7 +58,7 @@ In a new terminal:
     python3 task3.py --level 1              # check your mission
     python3 task3.py --level 1 --viewer     # the same, with the 3-D window
 
-After each run, read the **checklist in the terminal** and open **`task3_path.png`**: your flight drawn on the arena,
+After each run, read the **checklist and the hints in the terminal** and open **`task3_path.png`**: your flight drawn on the arena,
 with numbers for the order of rescue and a red X where you entered a no-fly cell.
 
 Before you start, running it says `Not finished yet -> TODO: mission`.
@@ -87,6 +87,16 @@ Helpers already imported in `mission.py`:
 
 ## The stages
 Do them **in this order**. Run after every stage.
+
+**Confident?** The levels are checked from the same flight, so you can write the whole mission first and test levels 1
+to 4 at once. In a terminal:
+
+    source ~/wintercamp_26_ros2/env.sh
+    cd tasks/task3
+    python3 task3.py --level 4
+
+(Add `--viewer` to watch it in the 3-D window.) Levels 1 to 4 use a roomy battery. If a level is not ticked, fix the
+first unticked one and run again. The stages below are for taking it one step at a time.
 
 ### Stage 1: fly to one survivor (level 1)
 **Where:** inside `mission(api)`.
@@ -144,6 +154,8 @@ stage 4, because it also needs the right order.)
 
 ### Stage 5: beat the battery (level 5)
 
+    source ~/wintercamp_26_ros2/env.sh
+    cd tasks/task3
     python3 task3.py --level 5
 
 Now the battery is limited, and your working mission will probably run out. Make it cheaper. Ideas to explore:
@@ -171,8 +183,9 @@ Change one thing at a time and compare the `route`, `flight time` and `battery l
 
 ## What to submit
 1. `mission.py`
-2. `result_3_<your name>.json` from the `results` folder, from your best `--level 5` run (or your highest level)
+2. `result_3_<your name>.json` from the `results` folder
 3. `saved_gains.json` from `tasks/task3` (if it is missing, send your `result_2b` file)
 4. a screen recording of the run with `--viewer`
 
-Each run replaces the result file, so make your best run last.
+The result file keeps a record of **every run you make**, with what happened and the hints you were shown, and marks your
+best run. Do not delete it between runs.

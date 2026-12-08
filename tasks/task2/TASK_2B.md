@@ -158,7 +158,7 @@ Mentors score this task on two things:
    open, until you press **TEST run** for the result you submit. Closing and reopening the programs does not reset it.
 
 So tune with a plan: change one slider at a time and read the hints. Your result file records your tuning time and the
-number of practice and test runs. A later test run replaces your result file.
+number of practice and test runs. It also keeps a record of every test run (the gains you tried and what happened) and marks your best one, so do not delete it.
 
 ## What to submit
 1. `result_2b_<your name>.json`

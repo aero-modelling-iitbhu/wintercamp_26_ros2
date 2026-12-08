@@ -293,6 +293,28 @@ def level_report(m: dict, capacity_limit: bool) -> list[tuple[int, str, bool]]:
             (5, "...and finished within the battery limit (run with --level 5)", l5)]
 
 
+def run_summary(m: dict, level: int, levels: list, hints: list, events: list) -> dict:
+    """One line of the run history: what this attempt achieved, what went wrong, what was said."""
+    met = [lvl for lvl, _, ok in levels if ok]
+    return {
+        "level_run": level,
+        "levels_met": met,
+        "levels_met_count": len(met),
+        "rank": [len(met), m["rescued_count"], m["battery_left_pct"]],      # decides which run is the "best"
+        "rescued_count": m["rescued_count"],
+        "critical_rescued": m["critical_rescued"],
+        "landed_home": m["landed_home"],
+        "ended_early": m["ended_early"],
+        "flight_time_s": m["flight_time_s"],
+        "route_length_m": m["route_length_m"],
+        "battery_left_pct": m["battery_left_pct"],
+        "nofly_cells_entered": m["nofly_cells_entered"],
+        "order_violations": m["order_violations"],
+        "hints": hints,
+        "events": [[round(t, 1), text] for t, text in events],
+    }
+
+
 def run_mission(layout, mission_fn, controllers, capacity=CAPACITY_PRACTICE, viewer=False):
     api = MissionAPI(layout, controllers, capacity=capacity, viewer=viewer)
     try:

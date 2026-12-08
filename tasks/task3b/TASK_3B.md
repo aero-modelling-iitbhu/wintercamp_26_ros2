@@ -58,6 +58,9 @@ Start them in this order. Terminal 2 prints which Task 2b gains it is using. Ter
 your node publishes its first waypoint, and prints every rescue. When the flight ends, terminal 1 prints a checklist and
 writes your **result file** `result_3b_<your name>.json` and `task3b_path.png` in the folder where it was started.
 
+Terminal 1 also prints **HINTS** while you fly (for example if a waypoint is inside a building, or the drone waits too long with
+no new command) and a list of **mistakes with hints** when the flight ends. Read them first.
+
 To fly again, press Ctrl+C in all three terminals and start them again.
 
 ## Where you write code
@@ -136,8 +139,9 @@ Things you can change in the SETTINGS at the top of `mission_node.py`: `SPEED`, 
 
 ## What to submit
 1. `mission_node.py`
-2. `result_3b_<your name>.json` from `~/wintercamp_26_ros2` (where terminal 1 was started), from your best run
+2. `result_3b_<your name>.json` from `~/wintercamp_26_ros2` (where terminal 1 was started)
 3. `result_2b_<your name>.json` (or `saved_gains.json`)
 4. a screen recording of the three terminals and the 3-D window
 
-Each run replaces the result file, so make your best run last.
+The result file keeps a record of **every run you make**, with what happened and the hints you were shown, and marks your
+best run. Do not delete it between runs.

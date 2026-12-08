@@ -27,7 +27,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
 
-from rescue_core.feedback import feedback_2a
+from rescue_core.feedback import feedback_2a, run_summary_task2
 from rescue_core.scenarios import Task2aAltitude
 from rescue_core.scoring import metrics_task2a
 from rescue_core.results import student_name, write_result, file_sha256
@@ -56,8 +56,10 @@ def main():
         print("  ->", line)
     print("\n  plot saved: task2a_plot.png")
     if args.stage == 3:                       # the graded run: all three terms open
+        hints = feedback_2a(m, args.stage)
         path = write_result("2a", {"stage": args.stage, "gains": {"z": gains}, "metrics": m},
-                            files={"pid_controller.py": args.controller})
+                            files={"pid_controller.py": args.controller},
+                            history_entry=run_summary_task2("2a", m, {"z": gains}, hints))
         print(f"  RESULT FILE written: {path}\n  Send it to the mentors together with your screen recording.")
     else:
         print("  (Only a stage 3 run writes a result file.)")

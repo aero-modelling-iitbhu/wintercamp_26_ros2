@@ -66,10 +66,24 @@ def _checksum(body: dict) -> str:
     return hashlib.sha256((_SALT + json.dumps(body, sort_keys=True, default=str)).encode()).hexdigest()
 
 
+def _best(history: list) -> int | None:
+    """The run number of the best attempt: the entry with the highest `rank` (a list of numbers, compared in order)."""
+    ranked = [h for h in history if "rank" in h]
+    if not ranked:
+        return None
+    return max(ranked, key=lambda h: tuple(h["rank"]))["run"]
+
+
 def write_result(task: str, data: dict, name: str | None = None, files: dict | None = None,
-                 out_dir: str | None = None) -> str:
-    """Write results/result_<task>_<name>.json and return its path."""
+                 out_dir: str | None = None, history_entry: dict | None = None) -> str:
+    """Write results/result_<task>_<name>.json and return its path.
+
+    With `history_entry`, the file also keeps EVERY earlier run: the entries already in the old file are
+    carried over and the new one is added (numbered).  If the old file was edited, that is noted.
+    """
     name = name or student_name()
+    out_dir = out_dir or RESULTS_DIR
+    path = os.path.join(out_dir, f"result_{task}_{_safe(name)}.json")
     body = {
         "student": name,
         "task": task,
@@ -78,10 +92,22 @@ def write_result(task: str, data: dict, name: str | None = None, files: dict | N
         "files_sha256": {k: file_sha256(v) for k, v in (files or {}).items()},
         **data,
     }
+    if history_entry is not None:
+        history, edited = [], False
+        try:
+            with open(path) as f:
+                old = json.load(f)
+            history = list(old.get("history", []))
+            edited = bool(old.get("earlier_file_edited")) or not checksum_ok(old)
+        except (OSError, ValueError, AttributeError):
+            pass                                              # no earlier file: this is the first run
+        history.append({"run": len(history) + 1, "at": body["finished_at"], **history_entry})
+        body["history"] = history
+        body["runs"] = len(history)
+        body["best_run"] = _best(history)
+        body["earlier_file_edited"] = edited
     body["checksum"] = _checksum({k: v for k, v in body.items() if k != "checksum"})
-    out_dir = out_dir or RESULTS_DIR
     os.makedirs(out_dir, exist_ok=True)
-    path = os.path.join(out_dir, f"result_{task}_{_safe(name)}.json")
     with open(path, "w") as f:
         json.dump(body, f, indent=2, default=str)
     return path
