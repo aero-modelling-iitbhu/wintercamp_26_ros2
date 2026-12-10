@@ -14,7 +14,10 @@ sudo apt-get install -y python3-pip python3-tk libegl1 libgl1 libglfw3 python3-c
 
 echo "== python packages (pinned)"
 python3 -m pip install --user -r "$HERE/requirements.txt"
-python3 -m pip install --user -e "$HERE"
+# Make rescue_core importable with a .pth file ("pip install --user -e" fails with Ubuntu 22.04's own pip)
+SITE="$(python3 -m site --user-site)"
+mkdir -p "$SITE"
+echo "$HERE" > "$SITE/rescue_core.pth"
 
 echo "== build the ROS 2 packages"
 set +u   # ROS setup scripts use unset variables
