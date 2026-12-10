@@ -1,6 +1,6 @@
 # ROS 2 Basics: What You Need for the Whole Week
 
-**Aeromodelling Club, IIT BHU: Drone Rescue Camp**
+**Aeromodelling Club, IIT BHU: Week 2: ROS 2**
 
 You do not need to know ROS 2 before the camp. This sheet explains every ROS 2 idea you meet in Tasks 2 and 3b, in the
 order you meet them. Tasks 1 and 3a use plain Python, so you can skip this sheet until Task 2.

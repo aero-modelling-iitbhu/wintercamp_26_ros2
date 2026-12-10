@@ -1,6 +1,6 @@
 # Task 3b (Extra): The Live Rescue
 
-**Aeromodelling Club, IIT BHU: Drone Rescue Camp**
+**Aeromodelling Club, IIT BHU: Week 2: ROS 2**
 
 ## The story
 Until now every task was a separate exercise. In Task 3b you put them together and fly a **real, live rescue**: the

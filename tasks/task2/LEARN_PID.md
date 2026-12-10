@@ -1,6 +1,6 @@
 # PID Control: What You Need for Task 2
 
-**Aeromodelling Club, IIT BHU: Drone Rescue Camp**
+**Aeromodelling Club, IIT BHU: Week 2: ROS 2**
 
 This sheet teaches the ideas behind [Task 2a](TASK_2A.md) and [Task 2b](TASK_2B.md). You need no earlier control
 theory.

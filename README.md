@@ -1,4 +1,4 @@
-# Drone Rescue Camp - Aeromodelling Club IIT BHU
+# Week 2: ROS 2 - Aeromodelling Club IIT BHU
 
 An earthquake has hit a town. A drone must (1) find the survivors in a photo, (2) learn to hold
 itself steady, and (3) fly a rescue mission. MuJoCo physics + ROS 2 Humble, Ubuntu 22.04, no GPU needed.

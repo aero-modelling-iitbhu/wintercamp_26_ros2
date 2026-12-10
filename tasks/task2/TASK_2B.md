@@ -1,6 +1,6 @@
 # Task 2b: Hold Your Position (X, Y and Z PID)
 
-**Aeromodelling Club, IIT BHU: Drone Rescue Camp**
+**Aeromodelling Club, IIT BHU: Week 2: ROS 2**
 
 ## The story
 Your rescue drone must take off, fly to a fixed point at **2 m** height and **hold it** while a side breeze pushes on it

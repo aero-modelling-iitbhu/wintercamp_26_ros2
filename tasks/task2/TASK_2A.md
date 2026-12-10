@@ -1,6 +1,6 @@
 # Task 2a: Hold the Height (Altitude PID)
 
-**Aeromodelling Club, IIT BHU: Drone Rescue Camp**
+**Aeromodelling Club, IIT BHU: Week 2: ROS 2**
 
 ## The story
 Your rescue drone must take off, hover steadily at **1.5 m**, and keep hovering when a **100 g medical package** is

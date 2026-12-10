@@ -1,6 +1,6 @@
 # Computer Vision: What You Need for Task 1
 
-**Aeromodelling Club, IIT BHU: Drone Rescue Camp**
+**Aeromodelling Club, IIT BHU: Week 2: ROS 2**
 
 This sheet teaches every idea used in [Task 1](README.md). The examples use a small practice picture with **blue and
 green** shapes. In the task you must work out for yourself how to find the survivors.

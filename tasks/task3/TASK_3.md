@@ -1,6 +1,6 @@
 # Task 3 (Bonus): The Rescue Run
 
-**Aeromodelling Club, IIT BHU: Drone Rescue Camp**
+**Aeromodelling Club, IIT BHU: Week 2: ROS 2**
 
 ## The story
 You found the survivors (Task 1) and your drone can hold its position (Task 2). Now fly the rescue: take off from the

@@ -1,6 +1,6 @@
 # Task 1: Find the Survivors (Computer Vision)
 
-**Aeromodelling Club, IIT BHU: Drone Rescue Camp**
+**Aeromodelling Club, IIT BHU: Week 2: ROS 2**
 
 ## The story
 An earthquake has hit a town. Your drone has taken a photo from above. Somewhere in it are **7 survivors**.
