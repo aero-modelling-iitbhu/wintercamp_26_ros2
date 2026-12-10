@@ -77,26 +77,27 @@ In **every** new terminal, run:
 
 To free some space afterwards: `sudo apt clean`
 
-### 4. Test the windows
+### 4. Check the setup
 
-Open three Ubuntu terminals, run the `source` line in each, then one command per terminal:
+In an Ubuntu terminal:
 
-    ros2 run rescue_sim sim_node --ros-args -p task:=2a -p viewer:=true
-    ros2 run rescue_sim controller_node --ros-args -p task:=2a
-    ros2 run rescue_sim tuner --ros-args -p task:=2a
+    source ~/wintercamp_26_ros2/env.sh
+    ros2 pkg list | grep rescue
 
-You should see a 3-D window and a tuner window with sliders. Now follow the task sheets as normal.
+You should see `rescue_msgs` and `rescue_sim`.
 
-### If the 3-D window doesn't work
+Then check that Linux windows open on your laptop:
 
-1. Update your graphics driver, then run `wsl --update` and `wsl --shutdown` in PowerShell.
-2. Try software rendering (slower). Run this before the `sim_node` command:
+    sudo apt install -y x11-apps
+    xeyes
 
-       export LIBGL_ALWAYS_SOFTWARE=1
+A small window with a pair of eyes should appear. Close it. Your setup is complete.
 
-3. Still nothing? Leave out `-p viewer:=true`. You can tune with the sliders and plots alone.
+### If no window opens
 
-To record your screen, use the Windows recorder.
+1. Update your graphics driver.
+2. In PowerShell, run `wsl --update` and then `wsl --shutdown`.
+3. Open Ubuntu again and run `xeyes` once more.
 
 ## Stuck?
 
