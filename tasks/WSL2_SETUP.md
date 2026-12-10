@@ -83,8 +83,9 @@ In an Ubuntu terminal:
 
     source ~/wintercamp_26_ros2/env.sh
     ros2 pkg list | grep rescue
+    python3 -c "import numpy, mujoco, cv2, rescue_core; print('rescue_core OK')"
 
-You should see `rescue_msgs` and `rescue_sim`.
+You should see `rescue_msgs`, `rescue_sim` and `rescue_core OK`.
 
 Then check that Linux windows open on your laptop:
 
@@ -98,6 +99,32 @@ A small window with a pair of eyes should appear. Close it. Your setup is comple
 1. Update your graphics driver.
 2. In PowerShell, run `wsl --update` and then `wsl --shutdown`.
 3. Open Ubuntu again and run `xeyes` once more.
+
+## Common problems
+
+### `setup.sh` stops with `subprocess-exited-with-error`
+
+You have an older copy of the project. Update it and run the setup again:
+
+    cd ~/wintercamp_26_ros2
+    git pull
+    bash setup.sh
+
+### `ros2: command not found`
+
+The terminal hasn't loaded ROS 2 yet. Run:
+
+    source ~/wintercamp_26_ros2/env.sh
+
+To load it automatically in every new terminal, run these **once**:
+
+    echo 'source /opt/ros/humble/setup.bash' >> ~/.bashrc
+    echo 'source ~/wintercamp_26_ros2/ros_ws/install/setup.bash' >> ~/.bashrc
+
+If it still fails:
+
+- Check that you are in the Ubuntu window. A prompt starting with `PS C:\` is PowerShell.
+- Run `ls /opt/ros/humble/setup.bash`. If it says "No such file", repeat step 2, then run `bash setup.sh`.
 
 ## Stuck?
 
