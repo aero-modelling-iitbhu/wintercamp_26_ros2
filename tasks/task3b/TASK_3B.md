@@ -10,7 +10,7 @@ Until now every task was a separate exercise. In Task 3b you put them together a
 drone finds the survivors in a photo (Task 1), flies with the gains you tuned (Task 2b), and follows a route around the
 buildings (Task 3).
 
-This task is **optional**. It is for students who enjoyed Task 2 and Task 3 and want to see how a robot's programs talk
+This is a **bonus** task. It is for students who enjoyed Task 2 and Task 3 and want to see how a robot's programs talk
 to each other, as they do in real drones and robots.
 
 The arena is not the Task 3 arena, so you cannot reuse its cell list: your code must read the photo.
