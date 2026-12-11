@@ -1,4 +1,4 @@
-# Task 3b (Extra): The Live Rescue
+# Task 3b (Bonus): The Live Rescue
 
 **Aeromodelling Club, IIT BHU: Week 2: ROS 2**
 

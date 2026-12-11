@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-TASK 3b (EXTRA) - YOUR MISSION NODE.                         Aeromodelling Club IIT BHU
+TASK 3b (BONUS) - YOUR MISSION NODE.                         Aeromodelling Club IIT BHU
 
 WHAT IS THIS FILE?
     A ROS 2 node: a small program that talks to other programs by sending and receiving MESSAGES on named

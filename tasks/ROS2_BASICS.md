@@ -8,7 +8,7 @@ order you meet them. Tasks 1 and 3a use plain Python, so you can skip this sheet
 | When | What you do with ROS 2 |
 |---|---|
 | Task 2a, 2b | **Run** three programs and watch them talk. You write no ROS code. |
-| Task 3b (optional) | **Write** one ROS 2 node: a publisher, a subscriber and a state machine. |
+| Task 3b (bonus) | **Write** one ROS 2 node: a publisher, a subscriber and a state machine. |
 
 ---
 
