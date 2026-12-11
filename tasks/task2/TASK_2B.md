@@ -2,6 +2,9 @@
 
 **Aeromodelling Club, IIT BHU: Week 2: ROS 2**
 
+> 🔴 **RECORD YOUR SCREEN: it is part of your submission.** Record your **TEST run**, with the terminals and all slider values visible, in one take.
+> Start recording **before** you start the run. A submission without the recording is incomplete.
+
 ## The story
 Your rescue drone must take off, fly to a fixed point at **2 m** height and **hold it** while a side breeze pushes on it
 and two strong **wind gusts** hit it. Now you control all three directions: **X**, **Y** and **Z** (height).

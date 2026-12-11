@@ -2,6 +2,9 @@
 
 **Aeromodelling Club, IIT BHU: Week 2: ROS 2**
 
+> 🔴 **RECORD YOUR SCREEN: it is part of your submission.** Record your **TEST run**, with the terminals and slider values visible, in one take.
+> Start recording **before** you start the run. A submission without the recording is incomplete.
+
 ## The story
 Your rescue drone must take off, hover steadily at **1.5 m**, and keep hovering when a **100 g medical package** is
 put on it. Its motors are weaker than expected, its battery slowly drains, its sensor is a little noisy, and the motors

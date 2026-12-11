@@ -2,6 +2,9 @@
 
 **Aeromodelling Club, IIT BHU: Week 2: ROS 2**
 
+> 🔴 **RECORD YOUR SCREEN: it is part of your submission.** Record your final run with **`--viewer`**, in one take.
+> Start recording **before** you start the run. A submission without the recording is incomplete.
+
 ## The story
 You found the survivors (Task 1) and your drone can hold its position (Task 2). Now fly the rescue: take off from the
 home pad, reach **all 7 survivors**, the badly hurt ones first, without hitting a building, and come home before the

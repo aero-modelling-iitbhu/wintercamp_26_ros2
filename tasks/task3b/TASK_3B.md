@@ -2,6 +2,9 @@
 
 **Aeromodelling Club, IIT BHU: Week 2: ROS 2**
 
+> 🔴 **RECORD YOUR SCREEN: it is part of your submission.** Record your final run, with **all three terminals and the 3-D window** visible, in one take.
+> Start recording **before** you start the run. A submission without the recording is incomplete.
+
 ## The story
 Until now every task was a separate exercise. In Task 3b you put them together and fly a **real, live rescue**: the
 drone finds the survivors in a photo (Task 1), flies with the gains you tuned (Task 2b), and follows a route around the
