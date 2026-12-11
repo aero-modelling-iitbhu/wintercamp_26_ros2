@@ -44,8 +44,18 @@ Grid convention (everywhere): columns A-L left to right, rows 1-12 top to bottom
     mentor/        reference solutions, hidden-image/hidden-seed scoring, leaderboard (NOT for students)
 
 ## What students send
-Run `python3 set_name.py` once. A finished graded run writes a result file with the student's name in
-`results/` (`result_1_<name>.json`, `result_2a_<name>.json`, `result_2b_<name>.json`).
+Run `python3 set_name.py` once. A finished graded run writes a result file with the student's name.
+**Where the file is saved depends on the task:**
+
+| Task | Result file | Where to find it |
+|---|---|---|
+| 1 | `result_1_<name>.json` | `~/wintercamp_26_ros2/results/` |
+| 2a (TEST run in the tuner) | `result_2a_<name>.json` | `~/wintercamp_26_ros2/` |
+| 2b (TEST run in the tuner) | `result_2b_<name>.json` | `~/wintercamp_26_ros2/` |
+| 3 | `result_3_<name>.json` | `~/wintercamp_26_ros2/results/` |
+| 3b | `result_3b_<name>.json` | `~/wintercamp_26_ros2/` |
+
+(Use your clone's path. Terminal 1 also prints where it saved the file.)
 Students send you: the result file(s), their code for Tasks 1 and 3 (`task1.py`, `mission.py` + `saved_gains.json`), and a screen
 recording for Tasks 2 and 3. Task 1 needs no recording. Task 2 is tuning only, so no code is needed there.
 Result files hold measurements (found/missed survivors, overshoot, settling time, steady-state error,

@@ -128,7 +128,8 @@ motor delay, sensor delay and battery drain are back. The test lasts **90 second
 3. **gust 1** about 40 s after take-off,
 4. **gust 2** about 62 s after take-off.
 
-When it ends, a result file `result_2b_<your name>.json` is written in the project folder.
+When it ends, a result file `result_2b_<your name>.json` is written in the project folder,
+`~/wintercamp_26_ros2` (**not** in `results/`).
 
 ## Hints: watch the first terminal
 **You get your hints in terminal 1** (the one running `sim_node`). When a **test run** finishes, it prints lines starting

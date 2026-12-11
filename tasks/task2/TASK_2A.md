@@ -127,7 +127,8 @@ Once your gains are set, **leave them alone**. A good controller handles the pac
 ## Step 3: the test run
 Set your final gains, select **stage 3**, start your screen recording, press **TEST run**, and **do not touch the
 sliders** until it finishes. The test lasts **60 seconds**; the package lands on the drone at **35 s**.
-When it ends, a result file `result_2a_<your name>.json` is written in the project folder.
+When it ends, a result file `result_2a_<your name>.json` is written in the project folder,
+`~/wintercamp_26_ros2` (**not** in `results/`).
 
 **The key requirement:** when the package lands, the drone must return to the target height **automatically**.
 
