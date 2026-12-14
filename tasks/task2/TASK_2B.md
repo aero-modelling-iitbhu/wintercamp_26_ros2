@@ -155,11 +155,12 @@ Every axis has **its own limits**, and a level counts only when **all three** ax
 mission easier to fly.
 
 ## How you are scored
-Mentors score this task on two things:
-1. **How close your gains are to the required values.** The mentors know the gains that fly this drone best; you have to
-   find them. All nine count.
-2. **How long you took to tune.** The clock starts when you first press **Practice** and runs while the simulator is
-   open, until you press **TEST run** for the result you submit. Closing and reopening the programs does not reset it.
+Your marks depend on **how close your gains are (all nine count) to the required values**. The mentors know the gains that fly this drone
+best; you have to find them.
+
+**Tuning time does not change your marks.** It is used only as a **tie-breaker**: if two students have the same score,
+the one who tuned in less time is ranked higher. The clock starts when you first press **Practice** and runs while the
+simulator is open, until you press **TEST run** for the result you submit.
 
 So tune with a plan: change one slider at a time and read the hints. Your result file records your tuning time and the
 number of practice and test runs. It also keeps a record of every test run (the gains you tried and what happened) and marks your best one, so do not delete it.
