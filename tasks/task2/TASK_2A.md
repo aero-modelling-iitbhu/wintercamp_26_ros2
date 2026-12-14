@@ -4,6 +4,7 @@
 
 > 🔴 **RECORD YOUR SCREEN: it is part of your submission.** Record your **TEST run**, with the terminals and slider values visible, in one take.
 > Start recording **before** you start the run. A submission without the recording is incomplete.
+> **Only the TEST run needs to be recorded.** You do not record your practice and tuning.
 
 ## The story
 Your rescue drone must take off, hover steadily at **1.5 m**, and keep hovering when a **100 g medical package** is
@@ -125,6 +126,9 @@ Once your gains are set, **leave them alone**. A good controller handles the pac
 | It overshoots or wobbles slowly after adding Ki | less Ki, or a bit more Kd |
 
 ## Step 3: the test run
+Record **only this run**. Tune first without recording, and **write down your Kp, Ki and Kd**. The sliders start at zero
+whenever the tuner is opened, so before the test run set them to your chosen values.
+
 Set your final gains, select **stage 3**, start your screen recording, press **TEST run**, and **do not touch the
 sliders** until it finishes. The test lasts **60 seconds**; the package lands on the drone at **35 s**.
 When it ends, a result file `result_2a_<your name>.json` is written in the project folder,
